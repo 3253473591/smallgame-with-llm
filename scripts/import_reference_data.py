@@ -72,6 +72,39 @@ def import_board_database() -> bool:
     return True
 
 
+def upgrade_database_schema(db_path: Path | None = None) -> Path:
+    """Idempotently run SQLite schema migrations on the target local database."""
+    import os
+    import sys
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from app import database
+
+    target = db_path or (ROOT / "data" / "local-duel.db")
+    previous = database.DB_PATH
+    try:
+        database.DB_PATH = target
+        database.init_db()
+    finally:
+        database.DB_PATH = previous
+    return target
+
+
+def migrate_all() -> dict[str, object]:
+    """Run all idempotent reference imports and SQLite schema upgrades."""
+    copied_draw = import_draw_data()
+    copied_db = import_board_database()
+    upgraded_db = upgrade_database_schema()
+    return {
+        "copied_draw_files": copied_draw,
+        "copied_board_db": copied_db,
+        "upgraded_db": str(upgraded_db),
+    }
+
+
 if __name__ == "__main__":
-    print(f"Imported {import_draw_data()} local AI and asset files.")
-    print(f"Imported existing game database: {import_board_database()}")
+    summary = migrate_all()
+    print(f"Imported {summary['copied_draw_files']} local AI and asset files.")
+    print(f"Imported existing game database: {summary['copied_board_db']}")
+    print(f"Upgraded SQLite schema: {summary['upgraded_db']}")

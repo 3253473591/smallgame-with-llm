@@ -1,30 +1,70 @@
 # SmallGame with LLM
 
-以本地 AI 陪玩为核心的小游戏平台。计划提供分类游戏大厅、多模型 AI 选手、Live2D 角色、可调节的对弈难度、赛后复盘与绘画互动。
+以本地 AI 陪玩为核心的小游戏平台，集成 React + TypeScript 分类大厅、FastAPI + SQLite 本地对局服务、36 款棋牌骰桌游与绘画游戏、多模型 AI 选手、Live2D 角色、四档难度与 AI 对弈、赛后逐步回放与 AI 复盘，以及升级版内置画板。
 
-## 开发计划
+## 快速开始
 
-正在按 [REFACTOR_PLAN.yaml](docs/REFACTOR_PLAN.yaml) 逐步整合游戏功能。现有游戏服务可通过本地启动脚本运行。
+### 环境要求
+- Python 3.10+（推荐 3.11/3.12）
+- Node.js 20+ 与 npm
 
+### 一键本地启动
+Windows（PowerShell / CMD）：
 ```powershell
 .\scripts\start-local.ps1
 ```
+或双击 `scripts\start-local.cmd`。
 
-React 前端位于 `frontend/`；所需的游戏源代码已复制到本工程的 `app/`、`third_party/` 和 `draw_guess/` 等目录。两份参考仓库保留在本机 `reference/` 中。
+macOS / Linux：
+```bash
+./scripts/start-local.sh
+```
 
-## AI 玩家
+启动脚本会自动检查虚拟环境、构建 `frontend/` React 应用、拉起内部 `draw_guess` 引擎工作服务与 `uvicorn app.local_gateway:app` 本地网关，并打开默认浏览器访问 `http://127.0.0.1:8772/`。一次启动即可游玩全部 36 款游戏与公共设置。
 
-大厅的「AI 角色与设置」统一管理模型、API 接入、密钥与 Live2D 角色。对局决策遵循各游戏的合法行动和可见信息：允许依据公开信息正常推理，不得把对手隐藏状态当作已知事实；不得以真实披露为目的直接报出自己的隐藏牌或骰子。允许策略性虚张声势，吹牛骰子等玩法的正常诈唬不受禁止。角色性格决定发言和合理行动之间的偏好，不得为了维持性格故意走明显坏棋。
+### 迁移已有本地配置与记录（可重复执行）
+如果本机 `reference/` 中保留了原 `cedarduet` 或 `ai-draw-guess` 的配置、密钥、词库、录像或数据库，可运行幂等迁移脚本（不会覆盖已有目标文件，并自动升级 SQLite 表结构）：
+
+```powershell
+python scripts/import_reference_data.py
+```
+
+### MCP 客户端接入
+生成本机棋牌/桌游 MCP 配置（支持 Antigravity / Codex 等客户端）：
+```powershell
+python scripts/local.py mcp-config --ai all
+```
+绘画游戏 MCP 服务位于 `draw_guess/mcp-server.mjs`，提供 `player_status`、`wait_for_task`、`validate_drawing_ops` 与 `submit_response` 工具。
+
+## 核心功能
+- **36 款游戏分类大厅**：棋类 14 款、牌类 13 款、骰子类 2 款、桌游 6 款、绘画类 1 款（含普通你画我猜与画画接龙）。
+- **四档难度与 AI 对弈**：
+  - **人机陪玩**：默认「休闲」，开放休闲 / 进阶 / 专家 / 极限四档。
+  - **AI 对弈**：默认「专家」，仅开放专家 / 极限（休闲与进阶置灰且服务端拒绝），支持全自动完整对局与多视角实时观战。
+- **对局记录与 AI 复盘**（`/?history=1`、`/?review=<room_id>`）：逐步回放、棋类引擎评分曲线、转折点/精彩操作/改进建议与候选着法定位，严格遵守隐藏信息与终局可见性规则。
+- **升级版内置画板与 v2 协议**：自由画笔、铅笔、马克笔、喷枪、橡皮、调色板/自定义取色/吸管、直线、贝塞尔曲线、矩形、椭圆、多边形、区域填充、选区移动/缩放/旋转、画布平移、撤销/重做，以及 AI 渲染反馈与版本化增量操作协议（兼容旧版 JSON 笔画与录像导出）。
+
+## AI 玩家与角色
+大厅的「AI 角色与设置」统一管理模型、API 接入、密钥与 Live2D 角色（密钥仅保存在本机服务端，不进入 Git 仓库）。对局决策遵循各游戏的合法行动和可见信息，不得把对手隐藏状态当作已知事实。
+
+## 回归测试
+```powershell
+# 前端构建校验
+cd frontend && npm run build
+
+# 后端与规则/难度/复盘/迁移测试
+python -m unittest tests.test_data_migration tests.test_difficulty_and_ai_vs_ai tests.test_review_and_replay tests.test_hidden_information_audit tests.test_local_gateway tests.test_local_mcp tests.test_shared_ai tests.test_draw_guess_routes
+
+# 绘画游戏与 v2 协议/MCP 测试
+cd draw_guess && npm test
+```
 
 ## 致谢
-
-本项目基于以下两个项目的开发成果进行整合与扩展，感谢原作者及贡献者。
-
+本项目基于以下两个项目的开发成果进行整合与扩展，感谢原作者及贡献者：
 - [CedarDuet / 双弈](https://github.com/Zizuixixiang/cedarduet) — 游戏规则、棋类和桌游框架，以及本地对弈能力。
 - [AI Draw & Guess / AI 你画我猜](https://github.com/kirobani/ai-draw-guess) — 绘画玩法、多模型 API 接入、角色立绘和 Live2D 体系。
 
 本项目自有代码采用根目录的 [MIT License](LICENSE)。CedarDuet 来源代码遵循 [PolyForm Noncommercial License 1.0.0](licenses/CedarDuet-LICENSE)，AI Draw & Guess 来源代码遵循其 [MIT License](draw_guess/LICENSE)，角色、Live2D SDK 和第三方组件保留各自许可。
 
 ## 本地字体资源
-
-完整霞鹜文楷字体作为本机可选资源保存在 `draw_guess/public/fonts/LXGWWenKai-Medium.ttf`。可从 reference 中复制，或按 `draw_guess/data/font-source.json` 记录的来源安装。未安装时使用系统中文字体。原 OFL 许可与来源记录保留在项目中。
+完整霞鹜文楷字体作为本机可选资源保存在 `draw_guess/public/fonts/LXGWWenKai-Medium.ttf`。可从 `reference/` 中复制，或按 `draw_guess/data/font-source.json` 记录的来源安装。未安装时使用系统中文字体。原 OFL 许可与来源记录保留在项目中。

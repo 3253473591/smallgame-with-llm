@@ -240,6 +240,8 @@ phases:
           - Playwright 实机浏览器验证：完赛后从 /?history=1 重新打开复盘、生成复盘报告、点击「定位第 4 步」跳转并刷新保持已保存复盘
       - id: P1-03
         status: complete
+        commit: a5f6eda
+        publish_status: pushed
         title: 升级内置画板及 AI 绘图
         depends_on: [P0-05]
         scope:
@@ -259,7 +261,7 @@ phases:
           - frontend/src/draw-layout.tsx、draw_guess/public/app.mjs 与 drawing-playback.mjs 集成全套画板工具（画笔/铅笔/马克笔/喷枪/橡皮、调色板/自定义取色/吸管取色、直线/曲线/矩形/椭圆/多边形/填充、选区移动/缩放/旋转/删除、画布平移与视图重置、撤销/重做及分步回放），Vite + TypeScript 构建通过
           - draw_guess 完整测试套件 185 项通过（含新增 studio-protocol-v2.test.mjs 与 stdio MCP validate_drawing_ops 端到端测试）、3 项跳过、0 项失败；test_draw_guess_routes 2 项通过
       - id: P1-04
-        status: pending
+        status: complete
         title: 统一启动、数据迁移与回归测试
         depends_on: [P1-01, P1-02, P1-03]
         scope: [SQLite 数据迁移, 本地启动, 前端构建, 单元测试, 浏览器测试, AI 与 MCP 接入测试, 安装文档]
@@ -267,6 +269,11 @@ phases:
           - 一次本地启动即可使用所有 36 款游戏及公共设置
           - 所有原有游戏的规则与接口回归通过，关键浏览器操作验证通过
           - 已有配置与记录完整迁移，迁移操作可重复执行
+        verification:
+          - 完善 scripts/import_reference_data.py 幂等迁移与 SQLite 表结构自动升级（upgrade_database_schema / migrate_all），新增 tests/test_data_migration.py 验证重复执行不覆盖用户配置且自动补齐 match_mode/difficulty/room_snapshots/room_reviews
+          - 更新 README.md 补齐统一启动、幂等迁移、MCP 配置、测试命令与上游致谢文档
+          - Python 回归测试（含数据迁移、游戏规则、多人局、兼容性、本地网关、本地 MCP、共享 AI、绘画代理、难度/AI 对弈、复盘与隐藏信息审计）113 项通过；draw_guess 测试套件 185 项通过、0 项失败；前端 tsc + vite build 通过
+          - Playwright 联合全栈实机验证（同时启动 draw_guess 引擎与 FastAPI 网关）：首页大厅加载全部 36 款游戏、AI 设置页正常加载、画板 17 项工具齐全、井字棋 AI 对弈完局并完成复盘生成
 
   P2:
     goal: Windows 原生画图集成
