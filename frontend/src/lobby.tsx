@@ -109,15 +109,13 @@ export default function Lobby() {
           <button className={settings ? 'selected' : ''} onClick={() => setSettings(true)}><span className="nav-icon">✦</span>AI 角色与设置</button>
         </nav>
         <div className="sidebar-bottom">
-          <a href="/chips"><span className="nav-icon">◈</span>筹码与成就</a>
-          <a href="/?history=1"><span className="nav-icon">↻</span>对局记录</a>
+          <a href="/?history=1"><span className="nav-icon">↻</span>对局复盘</a>
         </div>
       </aside>
       <main>
         <header className="topbar">
           <span className="local-status"><i /> 本地游戏大厅</span>
           <div className="header-user">
-            {identity?.wallet && <a href="/chips" className="wallet">◈ {identity.wallet.balance.toLocaleString('zh-CN')}</a>}
             <span className="user-name">{identity?.human_name || '本地玩家'}</span>
           </div>
         </header>

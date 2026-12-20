@@ -245,6 +245,7 @@ export function GameLive2DStage() {
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1080px)').matches : true,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'chat' | 'timeline'>('chat');
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [hostEl, setHostEl] = useState<HTMLElement | null>(null);
@@ -313,6 +314,10 @@ export function GameLive2DStage() {
     const scrim = document.getElementById('chatDrawerScrim');
     const panel = document.getElementById('chatDrawerPanel');
     const badge = document.getElementById('chatDrawerUnreadBadge');
+    const tabChat = document.getElementById('drawerTabChat');
+    const tabTimeline = document.getElementById('drawerTabTimeline');
+    const chatPane = document.getElementById('recentChatFeed');
+    const timelinePane = document.getElementById('drawerTimelinePane');
 
     if (panel) {
       panel.classList.toggle('is-open', drawerOpen);
@@ -329,8 +334,17 @@ export function GameLive2DStage() {
       badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
       badge.classList.toggle('hidden', unreadCount <= 0);
     }
+    if (tabChat && tabTimeline) {
+      const isChat = drawerTab === 'chat';
+      tabChat.classList.toggle('is-active', isChat);
+      tabChat.setAttribute('aria-selected', isChat ? 'true' : 'false');
+      tabTimeline.classList.toggle('is-active', !isChat);
+      tabTimeline.setAttribute('aria-selected', !isChat ? 'true' : 'false');
+      if (chatPane) chatPane.classList.toggle('drawer-pane-hidden', !isChat);
+      if (timelinePane) timelinePane.classList.toggle('hidden', isChat);
+    }
     if (drawerOpen) {
-      const list = document.getElementById('recentChatMessages');
+      const list = document.getElementById(drawerTab === 'chat' ? 'recentChatMessages' : 'timeline');
       if (list) {
         requestAnimationFrame(() => {
           list.scrollTop = list.scrollHeight;
@@ -346,6 +360,8 @@ export function GameLive2DStage() {
       });
     };
     const onClose = () => setDrawerOpen(false);
+    const onSelectChat = () => setDrawerTab('chat');
+    const onSelectTimeline = () => setDrawerTab('timeline');
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && drawerOpenRef.current) {
         setDrawerOpen(false);
@@ -355,14 +371,18 @@ export function GameLive2DStage() {
     toggleBtn?.addEventListener('click', onToggle);
     closeBtn?.addEventListener('click', onClose);
     scrim?.addEventListener('click', onClose);
+    tabChat?.addEventListener('click', onSelectChat);
+    tabTimeline?.addEventListener('click', onSelectTimeline);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       toggleBtn?.removeEventListener('click', onToggle);
       closeBtn?.removeEventListener('click', onClose);
       scrim?.removeEventListener('click', onClose);
+      tabChat?.removeEventListener('click', onSelectChat);
+      tabTimeline?.removeEventListener('click', onSelectTimeline);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [drawerOpen, unreadCount]);
+  }, [drawerOpen, drawerTab, unreadCount]);
 
   const seats = useMemo(() => {
     if (!room?.participants) return [];

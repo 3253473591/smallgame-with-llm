@@ -13,7 +13,7 @@ export function GameLayout() {
           <div className="top-actions">
             <span className="service-badge">DUEL / 双弈</span>
             <span id="pairLabel" className="pair-label">IDENTITY CHECK...</span>
-            <div className="chip-wallet-actions" aria-label="我的筹码入口">
+            <div className="chip-wallet-actions hidden" aria-hidden="true">
               <a id="chipBalanceLink" className="chip-balance-link" href="/chips"
                  aria-label="我的筹码，进入筹码中心">
                 <span className="chip-wallet-icon" aria-hidden="true">🪙</span>
@@ -144,7 +144,7 @@ export function GameLayout() {
                       <option value="random">随机</option>
                     </select>
                   </label>
-                  <label className="pixel-field stake-field">
+                  <label className="pixel-field stake-field hidden" aria-hidden="true">
                     <span>本局筹码</span>
                     <input id="stake" type="number" min="0" step="1" inputMode="numeric" defaultValue="0" aria-describedby="stakeHint gameStakeHint" />
                     <small id="gameStakeHint" className="stake-game-hint" aria-live="polite"></small>
@@ -165,7 +165,7 @@ export function GameLayout() {
                   <button id="createButton" className="pixel-btn create-submit" type="button" disabled>创建对局 →</button>
                 </div>
                 <div id="seatPreview" className="seat-preview hidden" aria-label="座位预览" aria-live="polite"></div>
-                <div id="participantHint" className="create-note">
+                <div id="participantHint" className="create-note hidden" aria-hidden="true">
                   <span>●</span>
                   <p id="stakeHint"><span className="stake-default-copy" style={{"color": "inherit"}}>筹码必须是大于等于 0 的整数；0 筹码直接开局，非零筹码需对方确认，余额可为负。</span></p>
                 </div>
@@ -211,7 +211,7 @@ export function GameLayout() {
                 <div className="game-toolbar-actions" aria-label="对局操作">
                   <button id="chatDrawerToggle" className="pixel-btn secondary compact chat-drawer-toggle" type="button"
                           aria-expanded="false" aria-controls="chatDrawerPanel">
-                    <span>💬 消息记录</span>
+                    <span>💬 消息与记录</span>
                     <span id="chatDrawerUnreadBadge" className="chat-drawer-unread hidden" aria-label="未读消息数">0</span>
                   </button>
                   <button id="refreshButton" className="pixel-btn secondary compact" type="button" aria-label="刷新局面">刷新</button>
@@ -241,8 +241,8 @@ export function GameLayout() {
                     <span className="game-meta-label">模式</span>
                     <strong id="roomDifficultyMeta">人机陪玩 · 休闲</strong>
                   </span>
-                  <span className="game-meta-separator" aria-hidden="true">·</span>
-                  <span className="game-meta-item">
+                  <span className="game-meta-separator hidden" aria-hidden="true">·</span>
+                  <span className="game-meta-item hidden" aria-hidden="true">
                     <span className="game-meta-label">筹码</span>
                     <strong id="roomStake">娱乐局</strong>
                   </span>
@@ -345,21 +345,24 @@ export function GameLayout() {
     
               <section id="gameChatArea" className="game-chat-area" aria-label="对局聊天">
                 <div id="chatDrawerScrim" className="chat-drawer-scrim hidden" aria-hidden="true"></div>
-                <aside id="chatDrawerPanel" className="chat-drawer-panel" role="dialog" aria-label="对局消息记录" aria-hidden="true">
+                <aside id="chatDrawerPanel" className="chat-drawer-panel" role="dialog" aria-label="消息与对局记录" aria-hidden="true">
                   <div className="chat-drawer-head">
-                    <div className="chat-drawer-title-group">
-                      <strong>💬 对局消息记录</strong>
-                      <small>气泡保留最新一句，完整发言随时回看</small>
+                    <div className="chat-drawer-tabs" role="tablist" aria-label="记录视图切换">
+                      <button id="drawerTabChat" className="chat-drawer-tab is-active" type="button" role="tab" aria-selected="true">💬 发言记录</button>
+                      <button id="drawerTabTimeline" className="chat-drawer-tab" type="button" role="tab" aria-selected="false">📜 完整棋谱</button>
                     </div>
-                    <button id="closeChatDrawerButton" className="chat-drawer-close" type="button" aria-label="关闭消息记录">×</button>
+                    <button id="closeChatDrawerButton" className="chat-drawer-close" type="button" aria-label="关闭消息与记录">×</button>
                   </div>
-                  <div id="recentChatFeed" className="recent-chat-feed hidden" aria-label="最近发言">
+                  <div id="recentChatFeed" className="recent-chat-feed" aria-label="最近发言">
                     <div className="recent-chat-heading" aria-hidden="true">最近发言</div>
                     <ol id="recentChatMessages" className="recent-chat-messages" aria-live="polite"></ol>
                   </div>
+                  <div id="drawerTimelinePane" className="drawer-timeline-pane hidden" aria-label="完整棋谱与时间线">
+                    <ol id="timeline" className="history-list" aria-live="polite"></ol>
+                  </div>
                 </aside>
                 <div className="chat-compose-bar">
-                  <p className="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。历史发言在右上角「💬 消息记录」。</p>
+                  <p className="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。历史发言与完整棋谱在右上角「💬 消息与记录」。</p>
                   <div className="chat-compose game-compose">
                     <div id="mentionOptions" className="mention-options hidden" role="listbox" aria-label="房间成员"></div>
                     <input id="chatInput" maxLength={500} type="text" placeholder="说点什么，或 @角色名 互动…" aria-label="消息内容"
@@ -370,8 +373,8 @@ export function GameLayout() {
               </section>
             </section>
     
-            <button id="historyDrawerTab" className="history-drawer-tab" type="button"
-                    aria-expanded="false" aria-controls="historyDrawerPanel">
+            <button id="historyDrawerTab" className="history-drawer-tab hidden" type="button"
+                    aria-expanded="false" aria-controls="historyDrawerPanel" aria-hidden="true">
               <span>📜对局记录</span>
             </button>
           </section>
@@ -394,17 +397,9 @@ export function GameLayout() {
         </section>
       </div>
     
-      <div id="historyDrawer" className="history-drawer" aria-hidden="true">
+      <div id="historyDrawer" className="history-drawer hidden" aria-hidden="true">
         <aside id="historyDrawerPanel" className="history-drawer-panel" role="dialog" aria-label="对局记录">
-          <div className="history-head">
-            <span className="terminal-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-            <div>
-              <strong>对局记录</strong>
-              <small>共享时间线</small>
-            </div>
-            <button id="closeHistoryButton" className="history-close" type="button" aria-label="关闭对局记录">×</button>
-          </div>
-          <ol id="timeline" className="history-list" aria-live="polite"></ol>
+          <button id="closeHistoryButton" className="history-close" type="button" aria-label="关闭对局记录">×</button>
         </aside>
       </div>
     

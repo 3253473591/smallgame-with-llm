@@ -28,7 +28,7 @@ function startGameController(): Promise<void> {
   // The existing board modules manage only the game surface. The React
   // layout is mounted first so all of their stable element IDs are present.
   // Do not reconcile the board's imperative children while a game is active.
-  stylesheet('/static/styles.css?v=0.9.62');
+  stylesheet('/static/styles.css?v=0.9.63');
   stylesheet('/static/games/checkers.css?v=0.1.0');
   controllerStartup = (async () => {
     await script('/static/game_ui_registry.js?v=0.9.1');

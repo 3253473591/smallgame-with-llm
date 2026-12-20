@@ -5897,7 +5897,7 @@ h2 { color: var(--purple-darker); font-size: 15px; }
     --desktop-compact-table-height: clamp(450px, calc(100vh - 300px), 580px);
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
-    padding: 16px 40px 18px 22px;
+    padding: 16px 22px 18px;
     gap: 14px;
     overflow: visible;
   }
@@ -6243,6 +6243,54 @@ h2 { color: var(--purple-darker); font-size: 15px; }
 .chat-drawer-title-group small {
   font-size: 11px;
   color: var(--muted);
+}
+.chat-drawer-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f0e8f5;
+  padding: 4px;
+  border-radius: 12px;
+}
+.chat-drawer-tab {
+  border: none;
+  background: transparent;
+  color: #6b5a78;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.chat-drawer-tab.is-active {
+  background: #ffffff;
+  color: var(--purple-darker);
+  box-shadow: 0 2px 6px rgba(72, 48, 92, 0.12);
+}
+.chat-drawer-panel .recent-chat-feed.drawer-pane-hidden {
+  display: none !important;
+}
+.drawer-timeline-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+.drawer-timeline-pane .history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.drawer-timeline-pane .history-list:empty::after {
+  content: "暂无棋谱记录。";
+  display: block;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
 }
 .chat-drawer-close {
   width: 30px;
