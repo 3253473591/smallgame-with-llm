@@ -3766,6 +3766,11 @@ function createChatTimelineItem(event, speaker, senderRole, moveComment = false)
 
 function renderTimeline(timeline = []) {
   const list = $("timeline");
+  const isNewRoom = list.dataset.roomId !== (room && room.room_id);
+  const maxTop = Math.max(0, list.scrollHeight - list.clientHeight);
+  const wasNearBottom = isNewRoom || maxTop - list.scrollTop <= 36;
+  const prevScrollTop = list.scrollTop;
+  if (room && room.room_id) list.dataset.roomId = room.room_id;
   list.replaceChildren();
   if (!timeline.length) {
     const empty = document.createElement("li");
@@ -3824,7 +3829,11 @@ function renderTimeline(timeline = []) {
       list.appendChild(createChatTimelineItem(event, speaker, senderRole, true));
     }
   });
-  list.scrollTop = list.scrollHeight;
+  if (wasNearBottom) {
+    list.scrollTop = list.scrollHeight;
+  } else {
+    list.scrollTop = prevScrollTop;
+  }
 }
 
 function recentSpeechEvents(timeline = []) {
@@ -3915,6 +3924,9 @@ function renderRecentChat(timeline = []) {
       : sender.seat;
     const item = document.createElement("li");
     item.className = "recent-chat-message";
+    if (speechSenderRole(event) === "human" && speechSenderPlayerId(event) === viewerPlayerIdFor(room)) {
+      item.classList.add("is-self");
+    }
     item.dataset.sequence = String(event.sequence);
     if (Number.isInteger(seatIndex)) item.classList.add(`seat-${seatIndex}`);
     const speaker = document.createElement("strong");

@@ -3,7 +3,7 @@ export function DrawLayout() {
   return <>
     <p id="assetSetupNotice" className="model-guide" hidden>Live2D 资源尚未安装完整。请按 README 运行 setup:avatars 并安装官方 Cubism Core；API 设置和游戏规则可以先使用。<a href="/help.html">查看说明</a></p>
     <div className="app-shell">
-      <header className="topbar"><a href="/" className="brand" aria-label="返回游戏大厅"><span className="brand-icon">✎</span>你画我猜 <span className="brand-sub">AI 大乱斗</span></a><nav><span className="local-tag">本地游戏</span><a href="/characters.html" target="_blank" rel="noopener">角色预览</a><a href="/help.html" target="_blank" rel="noopener">玩法与接入</a><button id="settingsButton" className="quiet">AI 设置 <span aria-hidden="true">⚙</span></button></nav>
+      <header className="topbar"><a href="/" className="brand" aria-label="返回游戏大厅"><span className="brand-icon">✎</span>你画我猜 <span className="brand-sub">AI 绘画对局</span></a><nav><span className="local-tag">本地游戏</span><a href="/characters.html" target="_blank" rel="noopener">角色预览</a><a href="/help.html" target="_blank" rel="noopener">玩法与接入</a><div id="drawThemeHost"></div><button id="settingsButton" className="quiet">AI 设置 <span aria-hidden="true">⚙</span></button></nav>
     </header>
       <main>
       <section id="lobby">
@@ -48,7 +48,7 @@ export function DrawLayout() {
         <div className="game-top">
     <div><p className="eyebrow" id="roundLabel"></p><h2 id="wordLabel"></h2>
     </div>
-    <div className="game-controls"><label className="check"><input type="checkbox" id="autoContinue" defaultChecked /> 自动开始猜画</label><button className="quiet" id="finishButton">结束比赛</button>
+    <div className="game-controls"><button type="button" id="focusDrawButton" className="sg-focus-draw-btn" aria-pressed="false" title="专注画图模式 (F)">⤢ 专注画图</button><label className="check"><input type="checkbox" id="autoContinue" defaultChecked /> 自动开始猜画</label><button className="quiet" id="finishButton">结束比赛</button>
     </div>
     </div>
         <div id="relayStageBar" className="relay-stage-bar" hidden>

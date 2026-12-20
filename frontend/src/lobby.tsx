@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCatalog, getIdentity } from './api';
 import { AiSettings } from './ai-settings';
+import { ThemeSwitcher } from './theme/theme-switcher';
 import type { Catalog, Game, GameCategoryId, Identity, RoomSummary } from './types';
 import './styles.css';
 
@@ -116,6 +117,7 @@ export default function Lobby() {
         <header className="topbar">
           <span className="local-status"><i /> 本地游戏大厅</span>
           <div className="header-user">
+            <ThemeSwitcher />
             <span className="user-name">{identity?.human_name || '本地玩家'}</span>
           </div>
         </header>

@@ -1,0 +1,401 @@
+/* ==========================================================================
+   SmallGame with LLM · Draw & Guess Unified Override Layer
+   Loaded AFTER /style.css, /avatar.css, /fonts.css, /relay.css.
+   Uses --sg-* tokens (emerald default, sakura, sketch).
+   Desktop-focused: dramatically larger canvas, compact roundtable seats,
+   vertical left floating toolbar, focus draw mode (F), unified chat log.
+   ========================================================================== */
+
+:root {
+  --blue: var(--sg-brand, #1c554a);
+  --pink: var(--sg-accent, #d6a54e);
+  --muted: var(--sg-ink-muted, #62726c);
+  --line: var(--sg-line, #e1e5dd);
+  --green: var(--sg-success, #3f8f5e);
+  --red: var(--sg-danger, #b23a2e);
+  --shadow: var(--sg-shadow-1, 0 2px 10px rgba(23, 43, 41, 0.08));
+  font-family: var(--sg-font-ui, "Inter", "Microsoft YaHei UI", system-ui, sans-serif);
+  color: var(--sg-ink, #172b29);
+  background: var(--sg-bg, #f7f8f5);
+}
+
+body {
+  background-color: var(--sg-bg);
+  background-image: var(--sg-bg-pattern);
+  background-size: var(--sg-bg-pattern-size);
+  color: var(--sg-ink);
+  font-family: var(--sg-font-ui);
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--sg-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Unified 54px Top Bar ---- */
+.topbar {
+  height: var(--sg-topbar-h);
+  min-height: var(--sg-topbar-h);
+  margin-bottom: 14px;
+  padding: 0 20px;
+  background: var(--sg-topbar-bg);
+  border-bottom: 1px solid var(--sg-topbar-border);
+}
+.brand {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--sg-ink);
+  gap: 9px;
+}
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--sg-brand);
+  color: var(--sg-brand-ink);
+  font-size: 19px;
+  transform: none;
+}
+.brand-sub {
+  font-size: 12px;
+  color: var(--sg-ink-muted);
+  border-left-color: var(--sg-line-strong);
+  letter-spacing: 0.04em;
+}
+.topbar nav {
+  gap: 14px;
+  font-size: 13px;
+}
+.local-tag {
+  background: var(--sg-brand-soft);
+  color: var(--sg-brand-strong);
+  border: 1px solid var(--sg-brand-line);
+  border-radius: var(--sg-radius-pill);
+  padding: 3px 10px;
+  font-weight: 600;
+}
+
+/* ---- Theme-aligned Lobby Controls ---- */
+.mode-tabs button.selected {
+  background: var(--sg-brand-soft);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+.mode-tabs em {
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+.primary {
+  background: var(--sg-brand);
+  border-color: var(--sg-brand);
+  color: var(--sg-brand-ink);
+  box-shadow: none;
+}
+.primary:hover:not(:disabled) {
+  background: var(--sg-brand-strong);
+  border-color: var(--sg-brand-strong);
+}
+.chip.selected {
+  background: var(--sg-brand-soft);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+.chip.human.selected {
+  background: var(--sg-accent-soft);
+  border-color: var(--sg-accent);
+  color: var(--sg-ink);
+}
+.segmented .selected {
+  background: var(--sg-brand-soft);
+  color: var(--sg-brand-strong);
+}
+.intro h1 {
+  font-family: var(--sg-font-display);
+  transform: none;
+}
+.game-top h2 {
+  color: var(--sg-brand-strong);
+}
+
+/* ---- Active Game: Reclaim Vertical Space & Enlarge Canvas ---- */
+.app-shell:has(#game:not([hidden])) {
+  max-width: none;
+  padding: 0 18px 10px;
+}
+
+/* Hide bulky page footer while playing */
+.app-shell:has(#game:not([hidden])) > .page-footer {
+  display: none;
+}
+
+/* Compact top bar inside active game */
+.app-shell:has(#game:not([hidden])) > .topbar {
+  margin-bottom: 6px;
+}
+
+.app-shell:has(#game:not([hidden])) .game-top {
+  height: auto;
+  min-height: 44px;
+  padding: 4px 4px 8px;
+  align-items: center;
+}
+.app-shell:has(#game:not([hidden])) .game-top h2 {
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: 0.06em;
+}
+
+/* Non-roundtable arena: narrower sidebar, bigger canvas */
+@media (min-width: 1024px) {
+  .arena {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 16px;
+  }
+}
+
+/* ---- Enlarged Roundtable Layout ---- */
+.roundtable .app-shell {
+  padding: 0 clamp(14px, 1.4vw, 32px) 10px;
+}
+.roundtable .game-top {
+  height: auto;
+  min-height: 42px;
+  padding: 2px 0 4px;
+}
+.roundtable .arena {
+  grid-template-columns: clamp(114px, 8.6vw, 196px) repeat(5, minmax(0, 1fr)) clamp(114px, 8.6vw, 196px);
+  grid-template-rows: clamp(92px, 10dvh, 180px) repeat(3, minmax(0, 1fr)) clamp(86px, 9.5dvh, 172px);
+  gap: 8px;
+}
+.roundtable .ai-seat {
+  max-height: clamp(92px, 10dvh, 180px);
+}
+.roundtable .player-seat {
+  border-radius: 14px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+}
+.roundtable .is-artist {
+  border-color: var(--sg-brand);
+  box-shadow: 0 0 0 2px var(--sg-brand-soft);
+}
+.roundtable .canvas-column {
+  position: relative;
+  grid-column: 2 / 7;
+  grid-row: 2 / -2;
+  --canvas-reserve: 42px;
+  gap: 6px;
+  padding-left: 56px; /* space for vertical floating toolbar when visible */
+}
+.roundtable .canvas-column:not(:has(.toolbar:not([hidden]))) {
+  --canvas-reserve: 36px;
+  padding-left: 0;
+}
+.roundtable .canvas-shell {
+  width: min(100%, calc((100cqh - var(--canvas-reserve)) * 1.53846));
+  border-radius: 14px;
+  border: 1px solid var(--sg-line-strong);
+  box-shadow: var(--sg-shadow-2), 0 0 0 4px var(--sg-surface);
+}
+.roundtable #canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 650;
+  cursor: crosshair;
+}
+
+/* ---- Sleek Vertical Left Floating Toolbar (Saves ~100px Vertical!) ---- */
+.roundtable .canvas-column .toolbar.studio-toolbar {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  max-height: calc(100cqh - 12px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: 12px;
+  box-shadow: var(--sg-shadow-1);
+  z-index: 6;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool-divider {
+  width: 28px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--sg-line);
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool {
+  width: 38px;
+  min-width: 38px;
+  padding: 5px 2px;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sg-ink-secondary);
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool:hover {
+  background: var(--sg-surface-2);
+  color: var(--sg-ink);
+  transform: none;
+  box-shadow: none;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool.selected,
+.roundtable .canvas-column .toolbar.studio-toolbar .tool[aria-pressed="true"] {
+  background: var(--sg-brand-soft);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .tool-row-secondary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding-top: 4px;
+  border-top: 1px solid var(--sg-line);
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .colors {
+  display: grid;
+  grid-template-columns: repeat(2, 16px);
+  gap: 3px;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .swatch {
+  width: 16px;
+  height: 16px;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .size-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  gap: 2px;
+  width: 38px;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .size-control input[type="range"] {
+  width: 36px;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .fill-toggle-control {
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.roundtable .canvas-column .toolbar.studio-toolbar .color-picker-control input[type="color"] {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+}
+
+/* ---- Focus Drawing Mode (Press F / Esc to exit) ---- */
+body.dg-focus-draw .topbar,
+body.dg-focus-draw .player-seat,
+body.dg-focus-draw .match-chat,
+body.dg-focus-draw .action-panel,
+body.dg-focus-draw .privacy-note {
+  display: none !important;
+}
+body.dg-focus-draw .app-shell {
+  height: 100dvh;
+  padding: 6px 14px 10px;
+  display: flex;
+  flex-direction: column;
+}
+body.dg-focus-draw .arena {
+  display: flex !important;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  align-items: center;
+}
+body.dg-focus-draw .canvas-column {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 56px;
+  --canvas-reserve: 36px;
+}
+body.dg-focus-draw .canvas-shell {
+  width: min(100%, calc((100dvh - 108px) * 1.53846));
+}
+
+/* ---- Comfortable Enlarged Action Buttons ---- */
+.action-panel button.primary {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* ---- Unified Chat Log Inside Draw & Guess ---- */
+.match-chat {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius-md);
+  box-shadow: var(--sg-shadow-1);
+}
+.chat-heading {
+  background: var(--sg-surface-elevated);
+  border-bottom: 1px solid var(--sg-line);
+}
+.chat-message {
+  font-size: 13.5px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sg-line);
+  color: var(--sg-ink);
+}
+.chat-message.chat-round,
+.chat-message.chat-answer {
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-line);
+  border-radius: 9px;
+}
+.match-chat > footer {
+  background: var(--sg-surface-elevated);
+  border-top: 1px solid var(--sg-line);
+  color: var(--sg-ink-muted);
+}
+
+/* ---- Focus Button ---- */
+.sg-focus-draw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sg-focus-draw-btn[aria-pressed="true"] {
+  background: var(--sg-brand-soft);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}

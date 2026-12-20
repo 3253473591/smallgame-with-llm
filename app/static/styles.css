@@ -1,16 +1,16 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg: #FDF6F7;
-  --purple: #BEB1D1;
-  --purple-dark: #9B8DB5;
-  --purple-darker: #8678A0;
-  --purple-light: #E6DFF0;
-  --pink: #E6A8B1;
-  --pink-dark: #C28B93;
-  --text: #5C5463;
-  --muted: #9ca3af;
-  --screen-bg: #2D2D2D;
+  --bg: var(--sg-bg, #f7f8f5);
+  --purple: var(--sg-brand, #1c554a);
+  --purple-dark: var(--sg-brand-strong, #124333);
+  --purple-darker: var(--sg-brand-strong, #124333);
+  --purple-light: var(--sg-brand-soft, #deebe2);
+  --pink: var(--sg-accent, #d6a54e);
+  --pink-dark: var(--sg-accent-strong, #b8872f);
+  --text: var(--sg-ink, #172b29);
+  --muted: var(--sg-ink-muted, #62726c);
+  --screen-bg: var(--sg-screen-bg, #1e2d29);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -18,13 +18,10 @@ html { min-height: 100%; }
 body {
   min-height: 100vh;
   color: var(--text);
-  font-family: "Silkscreen", cursive;
+  font-family: var(--sg-font-ui, "Inter", "Microsoft YaHei UI", system-ui, sans-serif);
   background-color: var(--bg);
-  background-image:
-    linear-gradient(rgba(190, 177, 209, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(190, 177, 209, 0.1) 1px, transparent 1px);
-  background-size: 20px 20px;
-  image-rendering: pixelated;
+  background-image: var(--sg-bg-pattern, none);
+  background-size: var(--sg-bg-pattern-size, 24px 24px);
 }
 
 button, select, textarea, input { font: inherit; }

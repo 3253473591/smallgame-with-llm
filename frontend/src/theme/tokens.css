@@ -1,0 +1,206 @@
+/* ==========================================================================
+   SmallGame with LLM · Unified Design Tokens (3 Themes, No Light/Dark Toggle)
+   Themes:
+     - emerald (default): 墨绿暖金 (大厅主风格)
+     - sakura:            粉紫柔和 (原对局页色系)
+     - sketch:            蓝粉手绘 (原你画我猜色系)
+   ========================================================================== */
+
+:root,
+[data-theme="emerald"] {
+  --sg-brand: #1c554a;
+  --sg-brand-strong: #124333;
+  --sg-brand-soft: #deebe2;
+  --sg-brand-ink: #ffffff;
+  --sg-brand-line: #9ab7a5;
+
+  --sg-accent: #d6a54e;
+  --sg-accent-strong: #b8872f;
+  --sg-accent-soft: #f8efda;
+
+  --sg-bg: #f7f8f5;
+  --sg-bg-pattern: none;
+  --sg-bg-pattern-size: 24px 24px;
+  --sg-surface: #ffffff;
+  --sg-surface-2: #f1f4ee;
+  --sg-surface-elevated: #fdfefb;
+
+  --sg-ink: #172b29;
+  --sg-ink-secondary: #52635e;
+  --sg-ink-muted: #62726c;
+  --sg-line: #e1e5dd;
+  --sg-line-strong: #c9d7ca;
+
+  --sg-topbar-bg: #fdfefb;
+  --sg-topbar-ink: #172b29;
+  --sg-topbar-muted: #62726c;
+  --sg-topbar-border: #e1e5dd;
+
+  --sg-danger: #b23a2e;
+  --sg-danger-soft: #fbeae8;
+  --sg-success: #3f8f5e;
+  --sg-success-soft: #e3f3e9;
+  --sg-info: #3c6c9c;
+  --sg-info-soft: #e4eef7;
+
+  --sg-shadow-1: 0 2px 10px rgba(23, 43, 41, 0.08);
+  --sg-shadow-2: 0 12px 32px rgba(23, 43, 41, 0.16);
+  --sg-focus-ring: #d6a54e;
+  --sg-self-bubble: #deebe2;
+  --sg-self-bubble-border: #9ab7a5;
+  --sg-screen-bg: #1e2d29;
+}
+
+[data-theme="sakura"] {
+  --sg-brand: #8a74ab;
+  --sg-brand-strong: #6b558c;
+  --sg-brand-soft: #ede6f5;
+  --sg-brand-ink: #ffffff;
+  --sg-brand-line: #bfb0d6;
+
+  --sg-accent: #e07b94;
+  --sg-accent-strong: #bf5a73;
+  --sg-accent-soft: #fcebf0;
+
+  --sg-bg: #fcf6f8;
+  --sg-bg-pattern:
+    linear-gradient(rgba(138, 116, 171, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(138, 116, 171, 0.07) 1px, transparent 1px);
+  --sg-bg-pattern-size: 20px 20px;
+  --sg-surface: #ffffff;
+  --sg-surface-2: #f6eff9;
+  --sg-surface-elevated: #fffafd;
+
+  --sg-ink: #3c3245;
+  --sg-ink-secondary: #5d5169;
+  --sg-ink-muted: #746782;
+  --sg-line: #e4daec;
+  --sg-line-strong: #c8b8d9;
+
+  --sg-topbar-bg: #fffafd;
+  --sg-topbar-ink: #3c3245;
+  --sg-topbar-muted: #746782;
+  --sg-topbar-border: #e4daec;
+
+  --sg-danger: #b93855;
+  --sg-danger-soft: #fdebf0;
+  --sg-success: #3e8a67;
+  --sg-success-soft: #e3f4ec;
+  --sg-info: #4b6ea8;
+  --sg-info-soft: #e8eef9;
+
+  --sg-shadow-1: 0 2px 10px rgba(92, 68, 115, 0.09);
+  --sg-shadow-2: 0 12px 32px rgba(92, 68, 115, 0.17);
+  --sg-focus-ring: #e07b94;
+  --sg-self-bubble: #fcebf0;
+  --sg-self-bubble-border: #e3b2c0;
+  --sg-screen-bg: #2d2633;
+}
+
+[data-theme="sketch"] {
+  --sg-brand: #344fd2;
+  --sg-brand-strong: #263ca8;
+  --sg-brand-soft: #e5ecff;
+  --sg-brand-ink: #ffffff;
+  --sg-brand-line: #9bb0e8;
+
+  --sg-accent: #d62b52;
+  --sg-accent-strong: #b01e40;
+  --sg-accent-soft: #ffeef2;
+
+  --sg-bg: #eef3fa;
+  --sg-bg-pattern:
+    linear-gradient(rgba(155, 176, 212, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(155, 176, 212, 0.18) 1px, transparent 1px);
+  --sg-bg-pattern-size: 24px 24px;
+  --sg-surface: #ffffff;
+  --sg-surface-2: #f3f6fc;
+  --sg-surface-elevated: #fbfcff;
+
+  --sg-ink: #182443;
+  --sg-ink-secondary: #435273;
+  --sg-ink-muted: #647392;
+  --sg-line: #d6dfed;
+  --sg-line-strong: #bcc9df;
+
+  --sg-topbar-bg: #fbfcff;
+  --sg-topbar-ink: #182443;
+  --sg-topbar-muted: #647392;
+  --sg-topbar-border: #d6dfed;
+
+  --sg-danger: #c43959;
+  --sg-danger-soft: #fdecf0;
+  --sg-success: #258458;
+  --sg-success-soft: #e2f3eb;
+  --sg-info: #2d55b8;
+  --sg-info-soft: #e5ecff;
+
+  --sg-shadow-1: 0 2px 12px rgba(40, 62, 115, 0.09);
+  --sg-shadow-2: 0 12px 32px rgba(40, 62, 115, 0.17);
+  --sg-focus-ring: #e8af30;
+  --sg-self-bubble: #e5ecff;
+  --sg-self-bubble-border: #9bb0e8;
+  --sg-screen-bg: #1e273d;
+}
+
+/* Shared non-palette tokens across all 3 themes */
+:root {
+  --sg-font-ui: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --sg-font-display: "LXGW WenKai", "Inter", "Microsoft YaHei UI", system-ui, sans-serif;
+  --sg-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --sg-radius-sm: 8px;
+  --sg-radius-md: 12px;
+  --sg-radius-lg: 16px;
+  --sg-radius-pill: 999px;
+
+  --sg-space-1: 4px;
+  --sg-space-2: 8px;
+  --sg-space-3: 12px;
+  --sg-space-4: 16px;
+  --sg-space-5: 24px;
+  --sg-space-6: 32px;
+
+  --sg-topbar-h: 54px;
+  --sg-compose-h: 58px;
+
+  --sg-z-bar: 40;
+  --sg-z-drawer: 160;
+  --sg-z-modal: 220;
+  --sg-z-toast: 300;
+
+  --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sg-dur-fast: 150ms;
+  --sg-dur-mid: 220ms;
+  --sg-dur-slow: 320ms;
+
+  /* Game category recognition colors */
+  --cat-board-bg: #edf1e5;
+  --cat-board-ink: #47623e;
+  --cat-card-bg: #f2e7e5;
+  --cat-card-ink: #a45446;
+  --cat-dice-bg: #f8efda;
+  --cat-dice-ink: #9b7936;
+  --cat-tabletop-bg: #e1e9ee;
+  --cat-tabletop-ink: #526c91;
+  --cat-drawing-bg: #e9e3f4;
+  --cat-drawing-ink: #8067a0;
+
+  /* 8 high-contrast seat colors for chat, move log, avatars */
+  --seat-1: #2a7a62;
+  --seat-2: #c2556b;
+  --seat-3: #3b6fb6;
+  --seat-4: #c2822a;
+  --seat-5: #7c56a8;
+  --seat-6: #2e8491;
+  --seat-7: #a8563c;
+  --seat-8: #5c7538;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sg-dur-fast: 0ms;
+    --sg-dur-mid: 0ms;
+    --sg-dur-slow: 0ms;
+  }
+}

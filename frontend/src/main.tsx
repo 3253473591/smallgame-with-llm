@@ -1,5 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import { StrictMode } from 'react';
+import './theme/tokens.css';
+import './theme/components.css';
+import { initTheme } from './theme/theme';
+
+initTheme();
 
 const root = createRoot(document.getElementById('root')!);
 const query = new URLSearchParams(location.search);

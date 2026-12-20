@@ -1,0 +1,1008 @@
+/* ==========================================================================
+   SmallGame with LLM · Unified Game Stage Override Layer
+   Loaded AFTER app/static/styles.css. Uses --sg-* tokens from tokens.css.
+   Desktop-focused: enlarged boards/tables, click-to-expand Live2D seats,
+   dockable & high-contrast chat/timeline drawer.
+   ========================================================================== */
+
+/* ---- Typography & Base ---- */
+body {
+  font-family: var(--sg-font-ui, "Inter", "Microsoft YaHei UI", system-ui, sans-serif);
+  background-color: var(--sg-bg);
+  background-image: var(--sg-bg-pattern);
+  background-size: var(--sg-bg-pattern-size);
+  color: var(--sg-ink);
+  image-rendering: auto;
+}
+
+h1, h2, h3, .pixel-btn, .tag, .eyebrow, .service-badge, .brand, .game-heading h1 {
+  font-family: var(--sg-font-ui);
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--sg-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Unified Top Bar ---- */
+.app > .topbar {
+  min-height: var(--sg-topbar-h);
+  height: var(--sg-topbar-h);
+  padding: 0 20px;
+  background: var(--sg-topbar-bg);
+  color: var(--sg-topbar-ink);
+  border-bottom: 1px solid var(--sg-topbar-border);
+  box-shadow: none;
+}
+
+.app > .topbar .brand {
+  color: var(--sg-ink);
+  font-size: 16px;
+  font-weight: 800;
+  gap: 10px;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark-pill {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--sg-brand);
+  color: var(--sg-brand-ink);
+  font-size: 18px;
+  font-weight: 800;
+  flex: none;
+}
+
+.app > .topbar .home-link {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--sg-radius-sm);
+  color: var(--sg-ink-secondary);
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  font-size: 16px;
+}
+.app > .topbar .home-link:hover {
+  background: var(--sg-surface-2);
+  color: var(--sg-ink);
+}
+
+.app > .topbar .service-badge {
+  background: var(--sg-brand-soft);
+  color: var(--sg-brand-strong);
+  border: 1px solid var(--sg-brand-line);
+  border-radius: var(--sg-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+}
+
+.app > .topbar .pair-label {
+  color: var(--sg-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app > .topbar .notification-bell {
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  color: var(--sg-ink-secondary);
+  box-shadow: none;
+}
+
+/* ---- Modern Card & Button System (overrides thick pixel borders) ---- */
+.pixel-card {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius-md);
+  box-shadow: var(--sg-shadow-1);
+}
+.pixel-card::after {
+  display: none;
+}
+
+.pixel-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-brand);
+  background: var(--sg-brand);
+  color: var(--sg-brand-ink);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background var(--sg-dur-fast) var(--sg-ease),
+              border-color var(--sg-dur-fast) var(--sg-ease),
+              transform var(--sg-dur-fast) var(--sg-ease);
+}
+.pixel-btn:hover:not(:disabled) {
+  background: var(--sg-brand-strong);
+  border-color: var(--sg-brand-strong);
+  filter: none;
+}
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+.pixel-btn.secondary {
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  border: 1px solid var(--sg-line-strong);
+  box-shadow: none;
+}
+.pixel-btn.secondary:hover:not(:disabled) {
+  background: var(--sg-surface-2);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+
+.pixel-btn.danger {
+  background: var(--sg-danger-soft);
+  border-color: rgba(178, 58, 46, 0.35);
+  color: var(--sg-danger);
+}
+.pixel-btn.danger:hover:not(:disabled) {
+  background: var(--sg-danger);
+  border-color: var(--sg-danger);
+  color: #fff;
+}
+
+.pixel-btn.compact {
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 12px;
+}
+
+.tag,
+.tag.pink {
+  border-radius: var(--sg-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: var(--sg-brand-soft);
+  border: 1px solid var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+  letter-spacing: 0.02em;
+}
+
+/* ---- Room Setup / Lobby Polish ---- */
+.room-scope-tabs button {
+  border-bottom-width: 2px;
+  border-color: var(--sg-line);
+  background: var(--sg-surface-2);
+  color: var(--sg-ink-secondary);
+  font-family: var(--sg-font-ui);
+}
+.room-scope-tabs button + button {
+  border-left: 1px solid var(--sg-line);
+}
+.room-scope-tabs button[aria-selected="true"] {
+  background: var(--sg-surface);
+  color: var(--sg-brand-strong);
+  border-bottom-color: var(--sg-brand);
+}
+.room-list-refresh {
+  border-left: 1px solid var(--sg-line);
+  border-bottom: 2px solid var(--sg-line);
+  background: var(--sg-surface-2);
+  color: var(--sg-ink-secondary);
+}
+
+/* ---- Compact Single-Row Game Header (saves ~80px vertical height) ---- */
+.game-header.pixel-card {
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.game-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.game-heading h1 {
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--sg-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-toolbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.game-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+  color: var(--sg-ink-muted);
+}
+.game-meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.game-meta strong {
+  color: var(--sg-ink);
+  font-weight: 600;
+}
+.turn-item strong {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-line);
+  font-size: 12px;
+  color: var(--sg-ink);
+}
+.room-copy-button {
+  border-radius: 5px;
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface-2);
+  color: var(--sg-ink-secondary);
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+/* ---- Main Stage Layout: Maximum Board & Card Table Area ---- */
+.duel-main:has(> .game-view:not(.hidden)) {
+  width: min(1720px, calc(100% - 28px));
+  max-width: none;
+  padding: 10px 0 12px;
+}
+
+.game-view {
+  gap: 8px;
+}
+
+/* Single unified desktop layout rule (replaces duplicated L4106/L5887) */
+@media (min-width: 1024px) {
+  .game-view > .battle-stage,
+  .game-view > .battle-stage:is([data-game-type="ka_wu_xing"], [data-game-type="mahjong"]) {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 18px 14px;
+    gap: 10px;
+    overflow: visible;
+  }
+
+  /* Always-on Live2D responsive wings (leaves maximum room for board/tables!) */
+  .battle-stage-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  #battleStage.live2d-layout-duel .battle-stage-shell {
+    grid-template-columns: minmax(0, 1fr) 232px;
+    gap: 20px;
+    max-width: 1460px;
+    margin: 0 auto;
+  }
+  #battleStage.live2d-layout-duel #live2dLeftWing {
+    display: none;
+  }
+  #battleStage.live2d-layout-wings .battle-stage-shell {
+    grid-template-columns: 192px minmax(0, 1fr) 192px;
+    gap: 16px;
+  }
+  #live2dLeftWing:empty,
+  #live2dRightWing:empty {
+    display: none;
+  }
+
+  .battle-main-column {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  /* Enlarged board sizing using viewport height budget */
+  .game-view > .battle-stage {
+    --sg-board-budget-h: clamp(460px, calc(100dvh - 215px), 900px);
+    --desktop-board-max: 860px;
+    --desktop-board-viewport-max: var(--sg-board-budget-h);
+    --desktop-table-max: 1320px;
+    --desktop-table-height: clamp(500px, calc(100dvh - 235px), 840px);
+    --desktop-compact-table-height: clamp(450px, calc(100dvh - 260px), 740px);
+  }
+
+  .battle-stage .board-frame {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+  }
+
+  .battle-stage .board-frame > .board {
+    width: min(var(--desktop-board-max), var(--desktop-board-viewport-max));
+    max-width: 100%;
+  }
+
+  .battle-stage .board-frame > .board.xiangqi {
+    width: min(760px, calc(var(--sg-board-budget-h) * 0.9));
+  }
+  .battle-stage .board-frame > .board.jungle {
+    width: min(640px, calc(var(--sg-board-budget-h) * 0.78));
+  }
+  .battle-stage .board-frame > .board.dots_boxes {
+    width: min(740px, var(--sg-board-budget-h));
+  }
+  .battle-stage .board-frame > .board.banqi {
+    width: min(560px, calc(var(--sg-board-budget-h) * 0.85));
+  }
+  .battle-stage .board-frame > .board.junqi {
+    width: min(560px, calc(var(--sg-board-budget-h) * 0.72));
+  }
+
+  /* Card & Tabletop games stretch cleanly across the wide stage */
+  .battle-stage[data-game-category="card"] .board-frame > .board,
+  .battle-stage[data-game-category="tabletop"] .board-frame > .board {
+    width: min(100%, var(--desktop-table-max));
+    max-width: 100%;
+  }
+  .battle-stage[data-game-category="card"] .game-controls,
+  .battle-stage[data-game-category="tabletop"] .game-controls {
+    width: min(100%, var(--desktop-table-max));
+    max-width: 100%;
+  }
+  .battle-stage[data-game-category="dice"] .board-frame > .board,
+  .battle-stage[data-game-category="dice"] .game-controls {
+    width: min(100%, 960px);
+    max-width: 960px;
+  }
+
+  .game-view .board-frame > .board.monopoly,
+  .game-view .board-frame > .board.monopoly_plus,
+  .game-view .board-frame > .board.aeroplane_chess,
+  .game-view .board-frame > .board.carcassonne,
+  .game-view .board-frame > .board.rummikub {
+    width: min(100%, 980px);
+  }
+
+  /* Card tables use the larger height budget */
+  .battle-stage .guandan-table,
+  .battle-stage .texas-table {
+    min-height: var(--desktop-table-height);
+  }
+  .battle-stage .zhajinhua-table {
+    min-height: var(--desktop-compact-table-height);
+  }
+
+  /* Quick compose bar spans cleanly below board */
+  .game-view .battle-stage .game-chat-area {
+    width: 100%;
+    max-width: 1040px;
+    margin: 2px auto 0;
+  }
+}
+
+/* ---- Docked Right Rail on Widescreen (>= 1440px) ---- */
+@media (min-width: 1440px) {
+  body.sg-drawer-docked .game-view > .battle-stage {
+    padding-right: 416px;
+  }
+  body.sg-drawer-docked .chat-drawer-scrim {
+    display: none !important;
+  }
+  body.sg-drawer-docked .chat-drawer-panel.is-open {
+    top: var(--sg-topbar-h);
+    width: 400px;
+    box-shadow: -4px 0 18px rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* ---- Always-On Live2D + Speech Bubbles ---- */
+.sg-live2d-wing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.sg-live2d-bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.sg-live2d-bar-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sg-live2d-card {
+  cursor: pointer;
+  transition: border-color var(--sg-dur-fast) var(--sg-ease),
+              box-shadow var(--sg-dur-fast) var(--sg-ease),
+              transform var(--sg-dur-fast) var(--sg-ease);
+}
+
+.sg-live2d-card.is-wing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sg-live2d-card.is-wing .sg-live2d-stage-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius-lg);
+  box-shadow: var(--sg-shadow-1);
+}
+
+.sg-live2d-card.is-wing.is-active .sg-live2d-stage-box {
+  border-color: var(--sg-accent);
+  box-shadow: 0 0 0 2px rgba(214, 165, 78, 0.28), var(--sg-shadow-1);
+}
+
+.sg-live2d-card.is-wing:hover .sg-live2d-stage-box {
+  border-color: var(--sg-brand-line);
+  transform: translateY(-1px);
+}
+
+.sg-live2d-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sg-live2d-viewport {
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sg-brand-soft) 0%, var(--sg-surface-2) 100%);
+  border: 1px solid var(--sg-line);
+  display: grid;
+  place-items: center;
+}
+
+.sg-live2d-glyph {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--sg-brand-strong);
+}
+
+/* Pointed speech bubble right beneath wing Live2D */
+.sg-live2d-bubble.is-wing-bubble {
+  position: relative;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line-strong);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: var(--sg-shadow-1);
+  animation: sgBubblePop 200ms var(--sg-ease) both;
+}
+
+.sg-live2d-bubble.is-wing-bubble::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--sg-surface);
+  border-left: 1px solid var(--sg-line-strong);
+  border-top: 1px solid var(--sg-line-strong);
+}
+
+@keyframes sgBubblePop {
+  0% { opacity: 0; transform: translateY(4px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sg-live2d-bubble-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sg-ink);
+  word-break: break-word;
+}
+
+.sg-live2d-bubble.is-placeholder .sg-live2d-bubble-text {
+  color: var(--sg-ink-muted);
+}
+
+/* Compact horizontal Live2D + bubble card (above board on smaller screens / mid-width multiplayer) */
+.sg-live2d-card.is-compact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius-md);
+  box-shadow: var(--sg-shadow-1);
+  flex: 1 1 250px;
+  min-width: 220px;
+}
+
+.sg-live2d-card.is-compact.is-active {
+  border-color: var(--sg-accent);
+  box-shadow: 0 0 0 2px rgba(214, 165, 78, 0.25);
+}
+
+.sg-live2d-card.is-compact .sg-live2d-stage-box {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.sg-live2d-card.is-compact .sg-live2d-head {
+  justify-content: center;
+  flex-wrap: nowrap;
+}
+
+.sg-live2d-card.is-compact .sg-live2d-viewport {
+  border-radius: 9px;
+}
+
+.sg-live2d-bubble.is-bar-bubble {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 10px;
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-line);
+  border-radius: 10px;
+  max-height: 76px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sg-live2d-pause-btn {
+  align-self: flex-end;
+  padding: 4px 10px;
+  border-radius: var(--sg-radius-pill);
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  color: var(--sg-ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+.sg-live2d-pause-btn:hover {
+  background: var(--sg-surface-2);
+  color: var(--sg-ink);
+}
+
+.sg-seat-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sg-ink);
+  white-space: nowrap;
+}
+
+.sg-seat-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-2);
+  color: var(--sg-ink-muted);
+  white-space: nowrap;
+}
+.sg-seat-badge.state-thinking {
+  background: var(--sg-accent-soft);
+  color: var(--sg-ink);
+}
+.sg-seat-badge.state-happy {
+  background: var(--sg-success-soft);
+  color: var(--sg-success);
+}
+.sg-seat-badge.state-confident {
+  background: var(--sg-info-soft);
+  color: var(--sg-info);
+}
+
+.sg-seat-speech {
+  font-size: 12px;
+  color: var(--sg-ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.sg-seat-expand-hint {
+  font-size: 11px;
+  color: var(--sg-ink-muted);
+  flex: none;
+}
+
+/* ---- Move Confirm Bar ---- */
+.move-confirm {
+  gap: 12px;
+  font-size: 13px;
+  color: var(--sg-ink-secondary);
+}
+
+/* ---- Chat Compose Bar ---- */
+.chat-compose-bar {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sg-line);
+}
+.chat-compose {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.chat-compose input {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  font-family: var(--sg-font-ui);
+  font-size: 13px;
+}
+.chat-compose input:focus {
+  border-color: var(--sg-brand);
+}
+
+/* ---- Redesigned Chat & Timeline Drawer (Fixes P7 contrast bug!) ---- */
+.chat-drawer-scrim {
+  background: rgba(16, 24, 22, 0.24);
+  backdrop-filter: blur(1px);
+  z-index: 155;
+}
+
+.chat-drawer-panel {
+  width: clamp(360px, 28vw, 460px);
+  background: var(--sg-surface);
+  border-left: 1px solid var(--sg-line);
+  box-shadow: var(--sg-shadow-2);
+  font-family: var(--sg-font-ui);
+  color: var(--sg-ink);
+}
+
+.chat-drawer-head {
+  padding: 12px 14px;
+  background: var(--sg-surface-elevated);
+  border-bottom: 1px solid var(--sg-line);
+}
+
+.chat-drawer-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-drawer-tabs {
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-line);
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.chat-drawer-tab {
+  color: var(--sg-ink-secondary);
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 7px;
+}
+
+.chat-drawer-tab.is-active {
+  background: var(--sg-surface);
+  color: var(--sg-brand-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.chat-drawer-dock,
+.chat-drawer-close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line);
+  background: var(--sg-surface);
+  color: var(--sg-ink-secondary);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.chat-drawer-close {
+  font-size: 18px;
+}
+.chat-drawer-dock[aria-pressed="true"] {
+  background: var(--sg-brand-soft);
+  border-color: var(--sg-brand-line);
+  color: var(--sg-brand-strong);
+}
+.chat-drawer-dock:hover,
+.chat-drawer-close:hover {
+  background: var(--sg-surface-2);
+  color: var(--sg-ink);
+}
+
+/* Hide dock pin button below 1440px */
+@media (max-width: 1439px) {
+  .chat-drawer-dock {
+    display: none;
+  }
+}
+
+/* Chat pane inside drawer */
+.chat-drawer-panel .recent-chat-feed {
+  position: relative;
+  padding: 12px 14px;
+  background: var(--sg-surface);
+}
+.chat-drawer-panel .recent-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.chat-drawer-panel .recent-chat-message {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-line);
+  border-left: 3px solid var(--seat-color, var(--sg-brand));
+  background: var(--sg-surface-2);
+  color: var(--sg-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  max-width: 92%;
+  align-self: flex-start;
+}
+
+.chat-drawer-panel .recent-chat-message.seat-0 { --seat-color: var(--seat-1); }
+.chat-drawer-panel .recent-chat-message.seat-1 { --seat-color: var(--seat-2); }
+.chat-drawer-panel .recent-chat-message.seat-2 { --seat-color: var(--seat-3); }
+.chat-drawer-panel .recent-chat-message.seat-3 { --seat-color: var(--seat-4); }
+.chat-drawer-panel .recent-chat-message.seat-4 { --seat-color: var(--seat-5); }
+.chat-drawer-panel .recent-chat-message.seat-5 { --seat-color: var(--seat-6); }
+
+.chat-drawer-panel .recent-chat-speaker {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--seat-color, var(--sg-brand-strong));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: none;
+}
+.chat-drawer-panel .recent-chat-speaker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--seat-color, var(--sg-brand));
+  flex: none;
+}
+
+.chat-drawer-panel .recent-chat-copy {
+  grid-column: 1 / -1;
+  color: var(--sg-ink);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-drawer-panel .recent-chat-reply {
+  grid-column: 2;
+  grid-row: 1;
+  border-radius: 6px;
+  border: 1px solid var(--sg-line-strong);
+  background: var(--sg-surface);
+  color: var(--sg-ink-secondary);
+  font-size: 11px;
+  padding: 1px 7px;
+  height: 22px;
+  opacity: 0;
+  transition: opacity var(--sg-dur-fast) ease;
+}
+.chat-drawer-panel .recent-chat-message:hover .recent-chat-reply,
+.chat-drawer-panel .recent-chat-reply:focus-visible {
+  opacity: 1;
+}
+
+/* Self message alignment (added via .is-self class in app.js) */
+.chat-drawer-panel .recent-chat-message.is-self {
+  align-self: flex-end;
+  background: var(--sg-self-bubble);
+  border-color: var(--sg-self-bubble-border);
+  border-left: 1px solid var(--sg-self-bubble-border);
+  border-right: 3px solid var(--sg-brand);
+}
+
+/* Timeline pane inside drawer — FIXES white-on-white contrast bug (P7)! */
+.chat-drawer-panel .drawer-timeline-pane {
+  position: relative;
+  padding: 12px 14px;
+  background: var(--sg-surface);
+}
+
+.chat-drawer-panel .history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 2px 8px 0;
+}
+
+.chat-drawer-panel .history-event {
+  color: var(--sg-ink);
+  font-family: var(--sg-font-ui);
+}
+
+.chat-drawer-panel .history-event p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--sg-ink);
+}
+
+.chat-drawer-panel .history-meta {
+  color: var(--sg-ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.chat-drawer-panel .history-move-event {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-line);
+  border-left: 3px solid var(--sg-brand);
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-drawer-panel .history-move-event.human {
+  border-left-color: var(--sg-accent);
+  background: var(--sg-accent-soft);
+}
+
+.chat-drawer-panel .history-icon {
+  color: var(--sg-brand);
+  font-size: 14px;
+}
+.chat-drawer-panel .history-move-event.human .history-icon {
+  color: var(--sg-accent-strong);
+}
+
+.chat-drawer-panel .history-action-label {
+  color: var(--sg-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.chat-drawer-panel .history-result-event {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--sg-success-soft);
+  border: 1px solid var(--sg-brand-line);
+  color: var(--sg-ink);
+}
+
+.chat-drawer-panel .history-chat-event {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.chat-drawer-panel .history-chat-event.move-comment {
+  margin: -4px 0 4px 18px;
+  border: 0;
+  border-left: 2px solid var(--sg-line-strong);
+  border-radius: 0 8px 8px 0;
+  background: var(--sg-surface-2);
+  padding: 5px 10px;
+}
+
+.chat-drawer-panel .history-speaker {
+  color: var(--sg-brand-strong);
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 110px;
+}
+.chat-drawer-panel .history-speaker::before {
+  background: var(--sg-brand);
+}
+.chat-drawer-panel .history-chat-event.human .history-speaker {
+  color: var(--sg-accent-strong);
+}
+.chat-drawer-panel .history-chat-event.human .history-speaker::before {
+  background: var(--sg-accent);
+}
+
+.chat-drawer-panel .history-chat-event .history-copy,
+.chat-drawer-panel .history-chat-event.ai .history-copy {
+  color: var(--sg-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.chat-drawer-panel .timeline-empty {
+  color: var(--sg-ink-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 28px 12px;
+}
+
+/* ---- Result Banner & Modals ---- */
+.result-banner {
+  border-radius: var(--sg-radius-md);
+  border: 1px solid var(--sg-brand-line);
+  background: var(--sg-brand-soft);
+  color: var(--sg-ink);
+}
+
+.pixel-toast {
+  border-radius: var(--sg-radius-sm);
+  background: var(--sg-ink);
+  color: #fff;
+  font-family: var(--sg-font-ui);
+  font-size: 13px;
+  box-shadow: var(--sg-shadow-2);
+}
+
+/* ---- Mention options ---- */
+.mention-options {
+  border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line-strong);
+  box-shadow: var(--sg-shadow-2);
+  font-family: var(--sg-font-ui);
+}

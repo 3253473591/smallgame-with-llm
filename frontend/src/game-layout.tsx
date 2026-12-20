@@ -2,17 +2,18 @@
 export function GameLayout() {
   return <>
     <div className="app">
-        <header className="topbar">
-          <div className="topbar-leading">
-            <a className="home-link" href="/" aria-label="返回游戏大厅">←</a>
-            <a className="brand" href="/" aria-label="返回双弈首页">
-              <span className="pixel-logo"></span>
+        <header className="topbar sg-topbar">
+          <div className="topbar-leading sg-topbar-left">
+            <a className="home-link" href="/" aria-label="返回游戏大厅" title="返回游戏大厅">←</a>
+            <a className="brand" href="/" aria-label="返回 SmallGame 首页">
+              <span className="brand-mark-pill" aria-hidden="true">S</span>
               <span>SmallGame</span>
             </a>
           </div>
-          <div className="top-actions">
-            <span className="service-badge">DUEL / 双弈</span>
-            <span id="pairLabel" className="pair-label">IDENTITY CHECK...</span>
+          <div className="top-actions sg-topbar-right">
+            <span className="service-badge">本地对局</span>
+            <span id="pairLabel" className="pair-label">正在读取玩家…</span>
+            <div id="topbarThemeHost" className="sg-topbar-theme-host"></div>
             <div className="chip-wallet-actions hidden" aria-hidden="true">
               <a id="chipBalanceLink" className="chip-balance-link" href="/chips"
                  aria-label="我的筹码，进入筹码中心">
@@ -31,13 +32,13 @@ export function GameLayout() {
         <main className="duel-main">
           <section id="loadingView" className="gate-view pixel-card">
             <span className="gate-glyph">棋</span>
-            <p className="eyebrow">LOADING BOUND PAIR...</p>
+            <p className="eyebrow">正在加载对局环境…</p>
           </section>
     
           <section id="unboundView" className="gate-view pixel-card hidden">
             <span className="gate-glyph">!</span>
             <div>
-              <p className="eyebrow">IDENTITY REQUIRED</p>
+              <p className="eyebrow">需要本地身份</p>
               <h1>本地玩家身份不可用</h1>
               <p>请确认应用由本地启动脚本运行。</p>
             </div>
@@ -47,7 +48,7 @@ export function GameLayout() {
           <section id="lobbyView" className="lobby-view hidden">
             <div className="lobby-header">
               <div className="lobby-title-row">
-                <h1>双弈</h1>
+                <h1>创建或加入对局</h1>
                 <button id="notificationBell" className="notification-bell lobby-notification-bell" type="button"
                         aria-label="对局通知（未读0）" title="对局通知" disabled>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +68,7 @@ export function GameLayout() {
               <section className="section-panel pixel-card create-panel">
                 <div className="section-head">
                   <div>
-                    <span className="tag pink">NEW GAME</span>
+                    <span className="tag pink">新对局</span>
                     <h2>开新对局</h2>
                   </div>
                 </div>
@@ -174,7 +175,7 @@ export function GameLayout() {
               <section id="pendingPanel" className="section-panel pixel-card pending-panel hidden">
                 <div className="section-head compact-head">
                   <div>
-                    <span className="tag pink">PENDING</span>
+                    <span className="tag pink">待确认</span>
                     <h2>待确认</h2>
                   </div>
                 </div>
@@ -205,19 +206,20 @@ export function GameLayout() {
               <div className="game-toolbar">
                 <button id="backButton" className="pixel-btn secondary game-nav-btn" type="button">← 房间列表</button>
                 <div className="game-heading">
-                  <span id="gameBadge" className="tag pink">GAME</span>
-                  <h1 id="gameTitle">双弈</h1>
+                  <span id="gameBadge" className="tag pink">对局</span>
+                  <h1 id="gameTitle">对局</h1>
                 </div>
                 <div className="game-toolbar-actions" aria-label="对局操作">
                   <button id="chatDrawerToggle" className="pixel-btn secondary compact chat-drawer-toggle" type="button"
-                          aria-expanded="false" aria-controls="chatDrawerPanel">
+                          aria-expanded="false" aria-controls="chatDrawerPanel" title="消息与记录 (C)">
                     <span>💬 消息与记录</span>
                     <span id="chatDrawerUnreadBadge" className="chat-drawer-unread hidden" aria-label="未读消息数">0</span>
                   </button>
-                  <button id="refreshButton" className="pixel-btn secondary compact" type="button" aria-label="刷新局面">刷新</button>
+                  <button id="refreshButton" className="pixel-btn secondary compact" type="button" aria-label="刷新局面" title="刷新局面">刷新</button>
                   <button id="rulesButton" className="pixel-btn secondary compact" type="button"
-                          aria-expanded="false" aria-controls="rulesDrawer">规则</button>
+                          aria-expanded="false" aria-controls="rulesDrawer" title="查看规则 (R)">规则</button>
                   <button id="resignButton" className="pixel-btn danger compact" type="button">认输</button>
+                  <div id="topbarPrefsHost" className="sg-topbar-prefs-host"></div>
                 </div>
               </div>
     
@@ -266,7 +268,7 @@ export function GameLayout() {
             <p id="gameMessage" className="notice" role="status"></p>
     
             <section id="resultBanner" className="result-banner hidden" aria-live="polite">
-              <span>GAME RESULT</span>
+              <span>对局结果</span>
               <div className="result-banner-copy">
                 <strong id="resultBannerText">对局结束</strong>
                 <small id="roomRetentionStatus">自动删除时间加载中</small>
@@ -351,21 +353,29 @@ export function GameLayout() {
                       <button id="drawerTabChat" className="chat-drawer-tab is-active" type="button" role="tab" aria-selected="true">💬 发言记录</button>
                       <button id="drawerTabTimeline" className="chat-drawer-tab" type="button" role="tab" aria-selected="false">📜 完整棋谱</button>
                     </div>
-                    <button id="closeChatDrawerButton" className="chat-drawer-close" type="button" aria-label="关闭消息与记录">×</button>
+                    <div className="chat-drawer-head-actions">
+                      <button id="chatDrawerDockToggle" className="chat-drawer-dock" type="button" aria-pressed="false" title="停靠在右侧（宽屏不遮挡棋盘）">📌</button>
+                      <button id="closeChatDrawerButton" className="chat-drawer-close" type="button" aria-label="关闭消息与记录">×</button>
+                    </div>
                   </div>
                   <div id="recentChatFeed" className="recent-chat-feed" aria-label="最近发言">
                     <div className="recent-chat-heading" aria-hidden="true">最近发言</div>
-                    <ol id="recentChatMessages" className="recent-chat-messages" aria-live="polite"></ol>
+                    <ol id="recentChatMessages" className="recent-chat-messages sg-log sg-log--chat" aria-live="polite"></ol>
                   </div>
                   <div id="drawerTimelinePane" className="drawer-timeline-pane hidden" aria-label="完整棋谱与时间线">
-                    <ol id="timeline" className="history-list" aria-live="polite"></ol>
+                    <ol id="timeline" className="history-list sg-log sg-log--timeline" aria-live="polite"></ol>
                   </div>
                 </aside>
                 <div className="chat-compose-bar">
-                  <p className="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。历史发言与完整棋谱在右上角「💬 消息与记录」。</p>
+                  <div className="sg-quick-replies" role="group" aria-label="快捷发言">
+                    <button type="button" className="sg-quick-chip" data-quick-text="好棋！">好棋！</button>
+                    <button type="button" className="sg-quick-chip" data-quick-text="等等，我想想。">等等我想想</button>
+                    <button type="button" className="sg-quick-chip" data-quick-text="@小机 解释一下这步思路">@小机 解释思路</button>
+                    <button type="button" className="sg-quick-chip" data-quick-text="再来一局！">再来一局</button>
+                  </div>
                   <div className="chat-compose game-compose">
                     <div id="mentionOptions" className="mention-options hidden" role="listbox" aria-label="房间成员"></div>
-                    <input id="chatInput" maxLength={500} type="text" placeholder="说点什么，或 @角色名 互动…" aria-label="消息内容"
+                    <input id="chatInput" maxLength={500} type="text" placeholder="说点什么，输入 @ 可选择成员（/ 聚焦，C 打开记录）…" aria-label="消息内容"
                            role="combobox" aria-autocomplete="list" aria-controls="mentionOptions" aria-expanded="false" autoComplete="off" />
                     <button id="sendMessageButton" className="pixel-btn secondary" type="button">发送</button>
                   </div>
@@ -387,7 +397,7 @@ export function GameLayout() {
                  aria-labelledby="rulesTitle" aria-describedby="rulesGuide">
           <div className="drawer-head">
             <div>
-              <span className="tag pink">RULE BOOK</span>
+              <span className="tag pink">规则说明</span>
               <h2 id="rulesTitle">游戏规则</h2>
             </div>
             <button id="closeRulesButton" className="pixel-btn secondary drawer-close" type="button" aria-label="关闭规则">×</button>
@@ -421,7 +431,7 @@ export function GameLayout() {
         <section className="wait-mode-modal pixel-card">
           <button id="dismissWaitModeModalButton" className="wait-mode-modal-close" type="button"
                   aria-label="仅关闭本次提示" title="仅关闭本次提示">×</button>
-          <span className="tag pink">ROOM TIP</span>
+          <span className="tag pink">挂等提示</span>
           <h2 id="waitModeModalTitle">挂等模式</h2>
           <p id="waitModeModalDescription" className="wait-mode-modal-copy">想让小机自动接着下？回聊天窗口告诉它「开启挂等模式」。开启后，小机会用约 30 秒一次的短心跳持续等待；一次心跳结束不代表退出，轮到它时会自动继续。</p>
           <div className="wait-mode-modal-actions" aria-label="挂等提示偏好">
@@ -434,7 +444,7 @@ export function GameLayout() {
       <div id="resultModal" className="result-modal-backdrop hidden"
            role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
         <section className="result-modal pixel-card">
-          <span className="tag pink">GAME OVER</span>
+          <span className="tag pink">对局结束</span>
           <h2 id="resultModalTitle">对局结束</h2>
           <strong id="resultModalText">和棋</strong>
           <section id="partyResultRanking" className="liars-final-ranking hidden" aria-label="酒桌最终排名"></section>
@@ -462,7 +472,7 @@ export function GameLayout() {
         <section className="notification-modal pixel-card">
           <div className="notification-modal-head">
             <div>
-              <span className="tag pink">NOTICES</span>
+              <span className="tag pink">对局通知</span>
               <h2 id="notificationModalTitle">对局通知</h2>
             </div>
             <button id="closeNotificationModalButton"

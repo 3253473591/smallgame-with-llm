@@ -275,7 +275,7 @@ def install_core_dependencies(python: Path) -> None:
             CORE_STAMP_PATH.write_text(fingerprint + "\n", encoding="ascii")
         return
     _print_console("正在安装本地 Web/MCP 普通依赖…")
-    command = [str(python), "-m", "pip", "install", "-r", str(PROJECT_ROOT / "requirements-local.txt")]
+    command = [str(python), "-m", "pip", "install", "--no-cache-dir", "-r", str(PROJECT_ROOT / "requirements-local.txt")]
     try:
         subprocess.run(command, cwd=PROJECT_ROOT, check=True)
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -414,19 +414,27 @@ def _pymahjong_copy_ignore(_directory: str, names: list[str]) -> set[str]:
 
 def install_pymahjong_from_source(python: Path) -> None:
     cleanup_pymahjong_build_artifacts()
+    build_tmp = VENV_DIR / "_build_tmp"
+    build_tmp.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env["TMP"] = str(build_tmp)
+    env["TEMP"] = str(build_tmp)
+    env["TMPDIR"] = str(build_tmp)
     try:
-        with tempfile.TemporaryDirectory(prefix="cedarduet-pymahjong-source-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="cedarduet-pymahjong-source-", dir=build_tmp) as temporary:
             source_copy = Path(temporary) / "pymahjonggb"
             shutil.copytree(PYMAHJONG_SOURCE_DIR, source_copy, ignore=_pymahjong_copy_ignore)
             subprocess.run(
                 [
-                    str(python), "-m", "pip", "install", "--no-deps", "--force-reinstall",
+                    str(python), "-m", "pip", "install", "--no-cache-dir", "--no-deps", "--force-reinstall",
                     str(source_copy),
                 ],
                 cwd=PROJECT_ROOT,
+                env=env,
                 check=True,
             )
     finally:
+        shutil.rmtree(build_tmp, ignore_errors=True)
         cleanup_pymahjong_build_artifacts()
 
 

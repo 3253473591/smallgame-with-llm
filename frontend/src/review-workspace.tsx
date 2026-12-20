@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ThemeSwitcher } from './theme/theme-switcher';
 import './styles.css';
 
 interface ReplayActor {
@@ -273,12 +274,13 @@ function HistoryList() {
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '12px' }}>
         <div>
-          <a href="/" style={{ textDecoration: 'none', color: '#2563eb', fontWeight: 600 }}>← 返回游戏大厅</a>
-          <h1 style={{ margin: '8px 0 4px' }}>对局记录与 AI 复盘</h1>
-          <p style={{ margin: 0, color: '#64748b' }}>从已保存的完赛对局中重新打开逐步回放与复盘报告。</p>
+          <a href="/" style={{ textDecoration: 'none', color: 'var(--sg-brand)', fontWeight: 600 }}>← 返回游戏大厅</a>
+          <h1 style={{ margin: '8px 0 4px', color: 'var(--sg-ink)' }}>对局记录与 AI 复盘</h1>
+          <p style={{ margin: 0, color: 'var(--sg-ink-muted)' }}>从已保存的完赛对局中重新打开逐步回放与复盘报告。</p>
         </div>
+        <ThemeSwitcher />
       </header>
       {loading && <p role="status">正在读取已保存对局…</p>}
       {error && <p role="alert" style={{ color: '#dc2626' }}>{error}</p>}
@@ -418,16 +420,19 @@ export function ReviewWorkspace({ roomId }: { roomId?: string }) {
     <div style={{ maxWidth: '1180px', margin: '0 auto', padding: '20px' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <a href="/" style={{ textDecoration: 'none', color: '#2563eb', fontWeight: 600 }}>← 大厅</a>
-          <a href="/?history=1" style={{ textDecoration: 'none', color: '#475569' }}>对局记录</a>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>
+          <a href="/" style={{ textDecoration: 'none', color: 'var(--sg-brand)', fontWeight: 600 }}>← 大厅</a>
+          <a href="/?history=1" style={{ textDecoration: 'none', color: 'var(--sg-ink-secondary)' }}>对局记录</a>
+          <h1 style={{ margin: 0, fontSize: '20px', color: 'var(--sg-ink)' }}>
             {replay ? `${replay.game_name} · 复盘回放` : `复盘 ${roomId}`}
           </h1>
           {replay && (
-            <span style={{ fontSize: '12px', background: '#eff6ff', color: '#1d4ed8', padding: '4px 8px', borderRadius: '999px', fontWeight: 600 }}>
+            <span style={{ fontSize: '12px', background: 'var(--sg-brand-soft)', color: 'var(--sg-brand-strong)', padding: '4px 8px', borderRadius: '999px', fontWeight: 600 }}>
               {replay.match_mode_label} · {replay.difficulty_label}
             </span>
           )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <ThemeSwitcher compact />
         </div>
         {replay?.spectator_choices && replay.spectator_choices.length > 1 && (
           <label style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
