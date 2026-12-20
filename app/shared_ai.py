@@ -60,14 +60,16 @@ def configured_api_players() -> list[dict]:
     ]
 
 
-async def request_provider(method: str, operation: str, *, content: bytes | None = None, cookie: str | None = None, timeout: float = 660) -> httpx.Response:
+async def request_provider(method: str, operation: str, *, content: bytes | None = None, cookie: str | None = None, authorization: str | None = None, query: list[tuple[str, str]] | None = None, timeout: float = 660) -> httpx.Response:
     headers = {"Accept": "application/json"}
     if method == "POST":
         headers.update({"Content-Type": "application/json", "X-Game-Request": "1"})
     if cookie:
         headers["Cookie"] = f"drawguess={cookie}"
+    if authorization:
+        headers["Authorization"] = authorization
     async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
-        return await client.request(method, f"{provider_url()}/api/{operation}", content=content, headers=headers)
+        return await client.request(method, f"{provider_url()}/api/{operation}", content=content, headers=headers, params=query)
 
 
 @router.api_route("/api/ai/{operation}", methods=["GET", "POST"])

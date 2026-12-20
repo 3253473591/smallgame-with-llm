@@ -144,3 +144,5 @@ python3 -m uvicorn app.local_gateway:app --host 127.0.0.1 --port 8772
 本地启动脚本同时启动共享 AI Provider。React 大厅的「AI 角色与设置」管理原 AI Draw & Guess 的模型、接入方式、密钥与角色。启动脚本将其本地选手用于支持 API/NPC 的对局。选手设置、既有录制文件和角色模型可通过 `python scripts/import_reference_data.py` 从本机参考仓库导入，已有文件会保留。
 
 目前共享 Provider 复用 Node.js 多厂商接口实现，由 FastAPI 提供同源配置 API。正在进行的游戏规则迁移继续通过 Python 后端集成。
+
+你画我猜使用同一个本地入口和所属的绘画分类。原绘画游戏的 stdio MCP 客户端可以运行本项目的 `draw_guess/mcp-server.mjs`，保留原选手 ID 和连接密钥，将 `DRAW_GUESS_MCP_PORT` 设置为本地统一网关端口（默认 8772）。

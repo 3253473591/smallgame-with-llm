@@ -5,7 +5,7 @@ import {validMcpKey} from './lib/mcp-players.mjs';
 
 const playerId=process.env.DRAW_GUESS_MCP_PLAYER_ID||'';
 const key=process.env.DRAW_GUESS_MCP_KEY||'';
-const port=Number(process.env.DRAW_GUESS_MCP_PORT||3211);
+const port=Number(process.env.DRAW_GUESS_MCP_PORT||8772);
 if(!/^[A-Za-z0-9_-]{1,40}$/.test(playerId)||!validMcpKey(key)||!Number.isInteger(port)||port<1||port>65535){
   console.error('请配置 DRAW_GUESS_MCP_PLAYER_ID、DRAW_GUESS_MCP_KEY 和可选的 DRAW_GUESS_MCP_PORT。');
   process.exit(1);

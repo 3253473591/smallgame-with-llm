@@ -108,6 +108,7 @@ from .npc_personas import PersonaConfigError, resolve_avatar_file, select_person
 from .npc_providers import npc_provider_capabilities
 from .npc_scheduler import NpcTurnScheduler, is_system_npc_turn
 from .shared_ai import router as shared_ai_router
+from .draw_guess_routes import router as draw_guess_router
 
 ROOT = Path(__file__).resolve().parent
 INDEX_HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
@@ -264,6 +265,7 @@ app.mount(
     name="react-assets",
 )
 app.include_router(shared_ai_router)
+app.include_router(draw_guess_router)
 
 
 @app.exception_handler(DuelError)
@@ -1117,6 +1119,12 @@ async def platform_catalog():
         {**game, "play_url": f"/?game={game['game_type']}"}
         for game in game_catalog()
     ]
+    games.append({
+        "game_type": "draw_guess", "display_name": "你画我猜", "category": "drawing",
+        "allowed_player_counts": list(range(2, 14)), "recommended_players": 4,
+        "supports_npcs": True, "uses_local_npc_strategy": False, "supports_stakes": False,
+        "play_url": "/?game=draw_guess",
+    })
     return {"categories": categories, "games": games}
 
 
