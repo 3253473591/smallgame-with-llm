@@ -4504,6 +4504,9 @@ function renderGame(nextRoom, message = "", timeline = []) {
     const diffText = room.difficulty_label || room.difficulty || "休闲";
     roomDifficultyMeta.textContent = `${modeText} · ${diffText}`;
   }
+  const reviewHref = `/?review=${encodeURIComponent(room.room_id)}`;
+  if ($("reviewBannerLink")) $("reviewBannerLink").href = reviewHref;
+  if ($("reviewModalLink")) $("reviewModalLink").href = reviewHref;
   const roomStakeLabel = room.stake_label
     || (room.stake > 0 ? `🪙${room.stake}/人` : "娱乐局");
   $("roomStake").textContent = room.stake_hint

@@ -19,6 +19,7 @@ from .games.base import MoveResult
 from .notifications import create_notification, mark_notifications_read
 from .npc_personas import PersonaConfigError, load_personas
 from .npc_limits import npc_budget_exhausted, reset_npc_budget
+from .review import record_room_snapshot
 
 Role = Literal["human", "ai"]
 ROOM_ID_RE = re.compile(r"^[A-Z0-9]{8}$")
@@ -905,7 +906,11 @@ def list_human_rooms(
                        FROM room_confirmations AS confirmation
                        WHERE confirmation.room_id = r.room_id
                          AND confirmation.decision = 'pending'
-                   ) AS pending_for_csv
+                   ) AS pending_for_csv,
+                   EXISTS (
+                       SELECT 1 FROM room_reviews AS rev
+                       WHERE rev.room_id = r.room_id
+                   ) AS has_review
             FROM rooms AS r
             {membership}
             ORDER BY
@@ -975,6 +980,7 @@ def list_human_rooms(
         item["match_mode_label"] = match_mode_spec.label
         item["difficulty"] = difficulty_spec.id
         item["difficulty_label"] = difficulty_spec.label
+        item["has_review"] = bool(item.get("has_review"))
         ai_player_id = item.get("ai_player_id")
         base_ai_id = ai_player_id.split(":", 1)[0] if ai_player_id else None
         item["ai_name"] = (
@@ -2303,6 +2309,17 @@ def create_room(
                             timestamp,
                         ),
                 )
+        if not team_setup:
+            record_room_snapshot(
+                conn,
+                room_id,
+                0,
+                game_type,
+                state,
+                participants,
+                action_label="开局",
+                created_at=timestamp,
+            )
         row = conn.execute(
             "SELECT * FROM rooms WHERE room_id = ?", (room_id,)
         ).fetchone()
@@ -3364,6 +3381,19 @@ def play_move(
                 text=action_note,
                 move_payload=public_event,
             )
+        record_room_snapshot(
+            conn,
+            room_id,
+            int(updated["revision"]),
+            room["game_type"],
+            state,
+            room["participants"],
+            actor_player_id=player_id,
+            action_label=move_label,
+            move=move,
+            visible_to=event_visible_to_player_ids,
+            created_at=timestamp,
+        )
         # Informational marker only; presence, not prior assistance, gates work.
         takeover_revision = room["revision"] if takeover else None
         if not takeover:

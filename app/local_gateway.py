@@ -31,7 +31,7 @@ NPC_API_REQUIRED_MESSAGE = (
 )
 
 _ROOM_IDENTITY_SUFFIXES = frozenset(
-    {"join", "move", "messages", "resign", "leave", "invitation", "retention", "delete"}
+    {"join", "move", "messages", "resign", "leave", "invitation", "retention", "delete", "review"}
 )
 _ROOM_SUFFIXES_WITH_OPPONENT = frozenset({"join", "move", "messages", "resign"})
 

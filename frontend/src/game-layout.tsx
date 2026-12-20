@@ -266,6 +266,7 @@ export function GameLayout() {
                 <strong id="resultBannerText">对局结束</strong>
                 <small id="roomRetentionStatus">自动删除时间加载中</small>
               </div>
+              <a id="reviewBannerLink" className="pixel-btn compact" href="/?history=1">AI 复盘</a>
               <button id="togglePreserveButton" className="pixel-btn secondary compact" type="button">保留此对局</button>
             </section>
     
@@ -431,6 +432,7 @@ export function GameLayout() {
           <p id="resultModalMessage" className="result-modal-message"
              role="status" aria-live="polite"></p>
           <div className="result-modal-actions result-action-row" aria-label="对局后续操作">
+            <a id="reviewModalLink" className="pixel-btn" href="/?history=1">AI 复盘</a>
             <button id="rematchButton" className="pixel-btn" type="button">再来一局</button>
             <button id="finishGameButton" className="pixel-btn secondary" type="button">结束对局</button>
           </div>

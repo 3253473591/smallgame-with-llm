@@ -24,6 +24,7 @@ from .invites import has_targeted_chat
 from .models import StartRoomBody
 from .database import init_db
 from .difficulty import difficulty_catalog, normalize_match_mode_and_difficulty
+from .review import generate_room_review, get_room_replay
 from .desktop_demo import is_kwx_review_demo, KWX_DEMO_OWNER
 from .full_state import LEGACY_GAMES, full_state_response
 from .framework import (
@@ -93,6 +94,7 @@ from .models import (
     NotificationAckBody,
     ResignBody,
     RoomDeleteBody,
+    RoomReviewBody,
     RoomRetentionBody,
 )
 from .notifications import (
@@ -1862,6 +1864,84 @@ async def human_delete_room(
         "message": "对局及其棋谱、聊天记录已删除。",
         "room_id": deleted_room_id,
     }
+
+
+def _resolve_replay_viewer(
+    snapshot: dict, request: Request, perspective: str | None
+) -> tuple[str, list[dict] | None]:
+    human_id = trusted_human_player(request)
+    if any(p["player_id"] == human_id and p.get("join_status") != "left" for p in snapshot["participants"]):
+        return human_id, None
+    names = spectator_machine_names(request)
+    choices = room_spectator_choices(snapshot, names, perspective, human_player_id=human_id)
+    viewer_id = perspective or choices[0]["id"]
+    return viewer_id, choices
+
+
+@app.get("/api/rooms/{room_id}/replay")
+async def human_room_replay(
+    room_id: str,
+    request: Request,
+    perspective: str | None = Query(default=None, min_length=1, max_length=80),
+):
+    snapshot = get_room(room_id, read_only=True)
+    viewer_id, spectator_choices = _resolve_replay_viewer(snapshot, request, perspective)
+    timeline = list_timeline(snapshot["room_id"], viewer_player_id=viewer_id)
+    replay = get_room_replay(snapshot, viewer_id, timeline)
+    if spectator_choices is not None:
+        replay["spectating"] = True
+        replay["spectator_choices"] = spectator_choices
+    return JSONResponse(
+        {"ok": True, "status": "ok", "replay": replay},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.post("/api/rooms/{room_id}/review")
+async def human_room_review(
+    room_id: str,
+    request: Request,
+    body: RoomReviewBody | None = None,
+):
+    req = body or RoomReviewBody()
+    snapshot = get_room(room_id, read_only=True)
+    viewer_id, _ = _resolve_replay_viewer(snapshot, request, req.perspective)
+    timeline = list_timeline(snapshot["room_id"], viewer_player_id=viewer_id)
+    try:
+        review = await generate_room_review(
+            snapshot,
+            viewer_id,
+            timeline,
+            force=req.force,
+            use_ai=req.use_ai,
+        )
+    except ValueError as exc:
+        raise DuelError(str(exc), 409) from exc
+    return JSONResponse(
+        {"ok": True, "status": "ok", "review": review},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.get("/api/reviews")
+async def human_review_list(request: Request):
+    human_id = trusted_human_player(request)
+    ai_names = spectator_machine_names(request)
+    owned = list_human_rooms(human_id, ai_names)
+    spectated = list_human_rooms(human_id, ai_names, spectating=True)
+    seen: set[str] = set()
+    rooms: list[dict] = []
+    for item in [*owned, *spectated]:
+        rid = item["room_id"]
+        if rid in seen:
+            continue
+        seen.add(rid)
+        if item.get("status") in {"finished", "archived"}:
+            rooms.append(item)
+    return JSONResponse(
+        {"ok": True, "status": "ok", "rooms": rooms},
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 def _household_ai_participants(body: McpPlayBody, player_ids: list[str]) -> list[dict]:

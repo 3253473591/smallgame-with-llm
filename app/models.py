@@ -114,6 +114,13 @@ class RoomDeleteBody(StrictBody):
     player_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
+class RoomReviewBody(StrictBody):
+    player_id: str | None = Field(default=None, min_length=1, max_length=80)
+    perspective: str | None = Field(default=None, min_length=1, max_length=80)
+    force: bool = False
+    use_ai: bool = True
+
+
 class InvitationDecisionBody(StrictBody):
     player_id: str | None = Field(default=None, min_length=1, max_length=80)
     decision: Literal["accept", "reject"]

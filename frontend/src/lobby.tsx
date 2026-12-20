@@ -42,13 +42,17 @@ function GameCard({ game }: { game: Game }) {
 function RecentRoom({ room, catalog }: { room: RoomSummary; catalog: Catalog }) {
   const name = catalog.games.find((game) => game.game_type === room.game_type)?.display_name ?? room.game_type;
   const modeMeta = [room.match_mode_label, room.difficulty_label].filter(Boolean).join(' · ');
+  const isFinished = room.status === 'finished' || room.status === 'archived';
+  const href = isFinished
+    ? `/?review=${encodeURIComponent(room.room_id)}`
+    : `/?room=${encodeURIComponent(room.room_id)}`;
   return (
-    <a className="recent-room" href={`/?room=${encodeURIComponent(room.room_id)}`}>
+    <a className="recent-room" href={href}>
       <span>
         <strong>{name}{modeMeta ? ` · ${modeMeta}` : ''}</strong>
         <small>{room.participants?.map((seat) => seat.display_name).join(' · ')}</small>
       </span>
-      <span className="room-state">{statusLabels[room.status] ?? room.status}</span>
+      <span className="room-state">{isFinished ? '复盘 →' : (statusLabels[room.status] ?? room.status)}</span>
     </a>
   );
 }

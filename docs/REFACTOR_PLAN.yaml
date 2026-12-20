@@ -199,6 +199,8 @@ phases:
     tasks:
       - id: P1-01
         status: complete
+        commit: 834916a
+        publish_status: pushed
         title: 四档难度与 AI 对弈
         depends_on: [P0-03, P0-04, P0-05]
         scope:
@@ -218,7 +220,7 @@ phases:
           - 74 项单元测试（含新增 test_difficulty_and_ai_vs_ai.py 覆盖全部 35 款游戏初始合法动作及棋/牌/骰/桌游完整 AI 对弈）全部通过
           - Playwright 实机浏览器验证：默认人机陪玩/休闲四档全开、切换 AI 对弈默认专家且休闲/进阶置灰、极限井字棋纯 AI 对弈自动完局并刷新保持配置
       - id: P1-02
-        status: pending
+        status: complete
         title: 对局记录与 AI 复盘
         depends_on: [P1-01]
         scope:
@@ -228,6 +230,12 @@ phases:
         acceptance:
           - 复盘可从已保存记录重新打开并定位关键回合
           - 复盘严格遵守各款游戏的终局可见性和隐藏信息规则
+        verification:
+          - 在 SQLite 新增 room_snapshots 与 room_reviews 表，开局与每步落子原子记录状态快照、公开分数、可见性掩码与棋类引擎评分（支持井字棋、四子连珠、黑白棋、五子棋、斗兽棋、象棋）
+          - 新增 app/review.py 与 /api/rooms/{room_id}/replay、/api/rooms/{room_id}/review、/api/reviews 接口；逐步回放严格按中间帧 public_state、终局帧 terminal_public_state 及当前视角 private_state 投影，隐藏动作载荷按 visible_to_json 脱敏
+          - 新增 React 复盘与记录页 frontend/src/review-workspace.tsx（支持逐步回放、自动播放、引擎评分曲线点击跳转、转折点/精彩操作/改进建议与候选着法定位、完赛页与大厅直达入口），Vite + TypeScript 构建通过
+          - 15 项测试（含 test_review_and_replay.py、test_difficulty_and_ai_vs_ai.py 及 test_hidden_information_audit.py）全部通过，验证德州扑克手牌与炸飞机布阵隐藏信息不泄露
+          - Playwright 实机浏览器验证：完赛后从 /?history=1 重新打开复盘、生成复盘报告、点击「定位第 4 步」跳转并刷新保持已保存复盘
       - id: P1-03
         status: pending
         title: 升级内置画板及 AI 绘图

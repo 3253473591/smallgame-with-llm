@@ -158,6 +158,34 @@ CREATE TABLE IF NOT EXISTS npc_speech_states (
 )
 """
 
+ROOM_SNAPSHOTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS room_snapshots (
+    room_id TEXT NOT NULL REFERENCES rooms(room_id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK (revision >= 0),
+    actor_player_id TEXT,
+    action_label TEXT,
+    move_json TEXT,
+    visible_to_json TEXT,
+    board_state_json TEXT NOT NULL,
+    scores_json TEXT,
+    engine_eval REAL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (room_id, revision)
+)
+"""
+
+ROOM_REVIEWS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS room_reviews (
+    room_id TEXT NOT NULL REFERENCES rooms(room_id) ON DELETE CASCADE,
+    viewer_player_id TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    review_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (room_id, viewer_player_id)
+)
+"""
+
 PARTICIPANT_KIND_TRIGGER_SCHEMA = """
 CREATE TRIGGER IF NOT EXISTS trg_room_participants_infer_legacy_kind
 AFTER INSERT ON room_participants
@@ -436,6 +464,8 @@ def init_db() -> None:
         conn.execute(ROOM_CONFIRMATIONS_SCHEMA)
         conn.execute(NPC_DECISIONS_SCHEMA)
         conn.execute(NPC_SPEECH_STATES_SCHEMA)
+        conn.execute(ROOM_SNAPSHOTS_SCHEMA)
+        conn.execute(ROOM_REVIEWS_SCHEMA)
         _repair_participant_child_foreign_keys(conn)
         cursor_columns = {
             row["name"]
