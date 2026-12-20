@@ -122,8 +122,8 @@ function view(fx, viewer) {
 
     def run_node(self, body):
         fixtures = {k: fixture(k) for k in ('setup', 'opening', 'vote')}
-        done = subprocess.run([NODE, '-e', self.HARNESS + body], cwd=ROOT, capture_output=True, text=True,
-                              env={'MP_FIXTURES': json.dumps(fixtures, ensure_ascii=False), 'PATH': '/usr/bin:/bin'})
+        done = subprocess.run([NODE, '-'], input=self.HARNESS + body, cwd=ROOT, capture_output=True, encoding='utf-8',
+                              env={**os.environ, 'MP_FIXTURES': json.dumps(fixtures, ensure_ascii=False)})
         self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_board_separates_pawns_from_ownership(self):
@@ -233,11 +233,11 @@ class MonopolyPlusFrontendContractTests(unittest.TestCase):
 class MonopolyPlusTutorialBrowserTests(unittest.TestCase):
     def test_tutorial_lifecycle_and_mobile_geometry(self):
         available = subprocess.run(
-            [NODE, "-e", "require.resolve('playwright')"], cwd=ROOT,
+            [NODE, "-e", "const fs=require('fs'), {chromium}=require('playwright'); process.exitCode=fs.existsSync(process.env.SMALLGAME_BROWSER_EXECUTABLE||chromium.executablePath())?0:1"], cwd=ROOT,
             capture_output=True, text=True,
         )
         if available.returncode:
-            self.skipTest("Playwright is required; install it or set NODE_PATH")
+            self.skipTest("Playwright and a browser are required; set SMALLGAME_BROWSER_EXECUTABLE if installed separately")
         fixtures = {kind: fixture(kind) for kind in ("setup", "opening", "vote")}
         completed = subprocess.run(
             [NODE, str(ROOT / "tests/monopoly_plus_tutorial_browser.cjs")], cwd=ROOT,

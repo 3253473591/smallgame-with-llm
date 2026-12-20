@@ -640,6 +640,7 @@
     const {dialog, panel, spotlight} = tour;
     const width = dialog.clientWidth, height = dialog.clientHeight;
     const margin = 12, gap = 14;
+    panel.style.width = "";
     panel.style.left = `${Math.max(margin, (width - panel.offsetWidth) / 2)}px`;
     const step = TUTORIAL_STEPS[tour.step];
     const target = step && tutorialTarget(step);
@@ -662,8 +663,22 @@
     }
     const below = rect.bottom + gap;
     const above = rect.top - gap - panelHeight;
-    const top = below + panelHeight <= height - margin ? below
+    let top = below + panelHeight <= height - margin ? below
       : above >= margin ? above : height - margin - panelHeight;
+    if (below + panelHeight > height - margin && above < margin) {
+      const rightSpace = width - margin - rect.right - gap;
+      const leftSpace = rect.left - gap - margin;
+      const available = Math.max(rightSpace, leftSpace);
+      if (available >= 260) {
+        // Large card pyramids can occupy most of the vertical viewport on desktop.
+        // Anchor the explanation beside them when neither vertical position fits.
+        panel.style.width = `${Math.min(panel.offsetWidth, available)}px`;
+        const panelWidth = panel.offsetWidth;
+        const sideHeight = panel.getBoundingClientRect().height;
+        panel.style.left = `${rightSpace >= leftSpace ? rect.right + gap : rect.left - gap - panelWidth}px`;
+        top = Math.min(height - margin - sideHeight, Math.max(margin, rect.top + (rect.height - sideHeight) / 2));
+      }
+    }
     panel.style.top = `${Math.max(margin, top)}px`;
     const left = Math.max(2, rect.left - 4), right = Math.min(width - 2, rect.right + 4);
     const targetTop = Math.max(2, rect.top - 4), bottom = Math.min(height - 2, rect.bottom + 4);

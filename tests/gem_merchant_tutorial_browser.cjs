@@ -9,7 +9,7 @@ const key = 'cedarduet.gem_merchant.tutorial.v1';
 const screenshots = process.env.GM_TUTORIAL_SCREENSHOTS;
 const shell = `<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/styles.css"><body><main class="duel-main"><section id="gameView"><section id="battleStage" class="battle-stage pixel-card" data-game-type="gem_merchant"><div class="battle-main-column"><div class="table-layout layout-duel count-2"><div class="board-zone"><div class="board-frame"><div id="board" class="board"></div></div><div id="gameControls" class="game-controls"></div></div></div></div></section></section></main></body></html>`;
 (async () => {
-  const browser = await chromium.launch({headless: true,
+  const browser = await chromium.launch({headless: true, executablePath: process.env.SMALLGAME_BROWSER_EXECUTABLE || undefined,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
   try {
     const page = await browser.newPage({viewport: {width: 360, height: 800}, hasTouch: true});
