@@ -107,4 +107,12 @@ test('DrawingHistory 支持完整撤销与重做，且新图形与旧笔画均�
   assert.equal(mid.brush,'marker');
   const fill={type:'fill',x:200,y:200,fill:'#30a357'};
   assert.deepEqual(partialStroke(fill,0.5),fill);
+
+  // External Paint / pasted raster image shape validates, renders, and plays back.
+  const samplePng=renderRelayDrawing([{type:'ellipse',x:100,y:100,rx:40,ry:40,color:'#db2450',fill:'#f3ca24',width:4}]);
+  const imgShapes=validateShapes([{type:'image',dataUrl:samplePng,x:0,y:0,w:1000,h:650}]);
+  assert.equal(imgShapes[0].type,'image');
+  assert.deepEqual(partialStroke(imgShapes[0],0.5),imgShapes[0]);
+  const rendered=renderRelayDrawing(imgShapes);
+  assert.ok(rendered.startsWith('data:image/png;base64,'));
 });

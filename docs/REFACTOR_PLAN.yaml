@@ -262,6 +262,8 @@ phases:
           - draw_guess 完整测试套件 185 项通过（含新增 studio-protocol-v2.test.mjs 与 stdio MCP validate_drawing_ops 端到端测试）、3 项跳过、0 项失败；test_draw_guess_routes 2 项通过
       - id: P1-04
         status: complete
+        commit: 4414bbf
+        publish_status: pushed
         title: 统一启动、数据迁移与回归测试
         depends_on: [P1-01, P1-02, P1-03]
         scope: [SQLite 数据迁移, 本地启动, 前端构建, 单元测试, 浏览器测试, AI 与 MCP 接入测试, 安装文档]
@@ -279,11 +281,16 @@ phases:
     goal: Windows 原生画图集成
     tasks:
       - id: P2-01
-        status: pending
+        status: complete
         title: Windows 画图外部编辑及同步
         depends_on: [P1-03]
         scope: 安全创建临时画作、打开系统 Paint、同步已保存或粘贴图像、对局提交及回放
         acceptance: 在 Windows 实机完成打开、编辑、保存、回传并提交本轮绘画的流程
+        verification:
+          - 新增 app/windows_paint.py 提供 /api/paint/session（安全创建 data/paint_sessions/<uuid>.png 并通过 WindowsApps 别名/System32 启动系统 mspaint.exe）、/api/paint/session/{id}（基于 mtime_ns 增量轮询同步）、/import（剪贴板图像导入校验）与 /close（安全清理）
+          - 扩展 draw_guess v2 协议、Canvas 2D 渲染器、@napi-rs/canvas 服务端渲染器与分步回放器支持 type:'image' 外部图像图层，保证回传画作可直接提交本轮对局与正常回放
+          - 前端 frontend/src/draw-layout.tsx 与 draw_guess/public/app.mjs 新增「Windows 画图」「同步画图」按钮与 Ctrl+V 剪贴板粘贴自动回传，Vite + TypeScript 构建通过
+          - Windows 11 实机测试 tests.test_windows_paint 2/2 通过（实机拉起 Microsoft.Paint 11.2609 并打开临时 PNG、验证修改保存增量回传、非法路径/非 PNG 拒绝与清理）；draw_guess/tests/studio-protocol-v2.test.mjs 4/4 通过
       - id: P2-02
         status: pending
         title: Windows 画图原生窗口嵌入实验

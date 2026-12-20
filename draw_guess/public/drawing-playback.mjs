@@ -7,6 +7,7 @@ export function shapePath(s){
   if(s.type==='ellipse')return Array.from({length:65},(_,i)=>[s.x+Math.cos(i*Math.PI/32)*s.rx,s.y+Math.sin(i*Math.PI/32)*s.ry]);
   if(s.type==='rect')return [[s.x,s.y],[s.x+s.w,s.y],[s.x+s.w,s.y+s.h],[s.x,s.y+s.h],[s.x,s.y]];
   if(s.type==='fill')return [[s.x,s.y],[s.x+1,s.y]];
+  if(s.type==='image')return [[s.x??0,s.y??0],[(s.x??0)+(s.w??1000),(s.y??0)+(s.h??650)]];
   if(s.type==='curve'&&Array.isArray(s.points)&&s.points.length>=3){
     const pts=[];
     for(let i=0;i<=24;i++){
@@ -44,7 +45,7 @@ export async function animateProgress(duration,{draw,isActive=()=>true,frame=()=
   return true;
 }
 export function partialStroke(shape,progress){
-  if(progress>=1||shape.type==='fill')return shape;
+  if(progress>=1||shape.type==='fill'||shape.type==='image')return shape;
   const path=shapePath(shape),points=[path[0]];let remaining=pathLength(path)*Math.max(0,progress);
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);

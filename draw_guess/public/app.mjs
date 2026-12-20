@@ -329,6 +329,73 @@ if($('deleteSelectionButton'))$('deleteSelectionButton').onclick=()=>{
 };
 if($('clearSelectionButton'))$('clearSelectionButton').onclick=()=>{selectedShapeIndices=[];repaintCanvas();};
 if($('resetPanButton'))$('resetPanButton').onclick=()=>{panOffset={x:0,y:0};repaintCanvas();};
+let paintSessionId='',paintMtimeNs=0,paintPollTimer=null;
+function setPaintStatus(text){
+  const el=$('paintSyncStatus');
+  if(!el)return;
+  el.textContent=text||'';
+  el.hidden=!text;
+}
+function applyExternalImage(dataUrl,reason='paint'){
+  if(!canDraw()||!dataUrl)return;
+  drawingHistory.push(localShapes);
+  localShapes=[{type:'image',dataUrl,x:0,y:0,w:W,h:H}];
+  repaintCanvas();
+  productionTrace?.edit(localShapes,reason);
+}
+async function syncPaintSession(force=false){
+  if(!paintSessionId||!canDraw())return;
+  try{
+    const qs=force?'?include_image=true':`?since_mtime_ns=${encodeURIComponent(paintMtimeNs)}`;
+    const res=await fetch(`/api/paint/session/${encodeURIComponent(paintSessionId)}${qs}`,{headers:{Accept:'application/json'}});
+    if(!res.ok)return;
+    const data=await res.json();
+    if((data.changed||force)&&data.image){
+      paintMtimeNs=data.mtime_ns||paintMtimeNs;
+      applyExternalImage(data.image,'paint-sync');
+      setPaintStatus('已同步 Windows 画图');
+    }
+  }catch{}
+}
+function stopPaintPolling(){if(paintPollTimer){clearInterval(paintPollTimer);paintPollTimer=null;}}
+if($('openPaintButton'))$('openPaintButton').onclick=async()=>{
+  if(!canDraw())return;
+  try{
+    setPaintStatus('正在打开 Windows 画图…');
+    const res=await fetch('/api/paint/session',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({image:png(localShapes),launch:true}),
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail||'打开画图失败');
+    paintSessionId=data.session_id;paintMtimeNs=data.mtime_ns||0;
+    if($('syncPaintButton'))$('syncPaintButton').hidden=false;
+    setPaintStatus(data.launched?'已在画图中打开，Ctrl+S 保存即同步':'已创建临时画作，保存后点击同步');
+    stopPaintPolling();
+    paintPollTimer=setInterval(()=>void syncPaintSession(false),1200);
+  }catch(err){
+    setPaintStatus(err instanceof Error?err.message:'打开画图失败');
+  }
+};
+if($('syncPaintButton'))$('syncPaintButton').onclick=()=>void syncPaintSession(true);
+document.addEventListener('paste',e=>{
+  if(!canDraw())return;
+  const item=[...(e.clipboardData?.items||[])].find(i=>i.type&&i.type.startsWith('image/'));
+  if(!item)return;
+  e.preventDefault();
+  const file=item.getAsFile();
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const dataUrl=String(reader.result||'');
+    if(dataUrl.startsWith('data:image/')){
+      applyExternalImage(dataUrl,'paste');
+      setPaintStatus('已粘贴剪贴板图像');
+    }
+  };
+  reader.readAsDataURL(file);
+});
 function commitPolygon(){
   if(polygonPoints.length<3||localShapes.length>=440){polygonPoints=[];repaintCanvas();return;}
   drawingHistory.push(localShapes);

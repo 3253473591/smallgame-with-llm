@@ -93,6 +93,10 @@ export function DrawLayout() {
       <button id="undoButton" type="button" className="tool">撤销</button>
       <button id="redoButton" type="button" className="tool">重做</button>
       <button id="clearButton" type="button" className="tool">清空</button>
+      <span className="tool-divider"></span>
+      <button id="openPaintButton" type="button" className="tool" title="在 Windows 画图中打开当前画布，保存后自动回传">Windows 画图</button>
+      <button id="syncPaintButton" type="button" className="tool" hidden title="立即从 Windows 画图同步已保存画作">同步画图</button>
+      <span id="paintSyncStatus" className="paint-sync-status" role="status" aria-live="polite" hidden></span>
     </div>
     <div id="selectionBar" className="selection-bar" hidden>
       <span id="selectionCount">已选 0 个图形</span>

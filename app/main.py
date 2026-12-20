@@ -112,6 +112,7 @@ from .npc_providers import npc_provider_capabilities
 from .npc_scheduler import NpcTurnScheduler, is_system_npc_turn
 from .shared_ai import router as shared_ai_router
 from .draw_guess_routes import router as draw_guess_router
+from .windows_paint import router as windows_paint_router
 
 ROOT = Path(__file__).resolve().parent
 INDEX_HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
@@ -269,6 +270,7 @@ app.mount(
 )
 app.include_router(shared_ai_router)
 app.include_router(draw_guess_router)
+app.include_router(windows_paint_router)
 
 
 @app.exception_handler(DuelError)

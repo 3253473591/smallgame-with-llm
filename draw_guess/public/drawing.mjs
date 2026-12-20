@@ -111,10 +111,37 @@ function drawSpray(ctx, s){
   }
 }
 
-export function drawShape(ctx, s) {
+const _imageCache = new Map();
+export function setImageLoader(loader){_imageLoader=loader;}
+let _imageLoader = null;
+
+function resolveDrawableImage(dataUrl, onLoad){
+  if(_imageCache.has(dataUrl))return _imageCache.get(dataUrl);
+  if(_imageLoader){
+    const img=_imageLoader(dataUrl);
+    if(img){_imageCache.set(dataUrl,img);return img;}
+  }
+  if(typeof Image==='function'){
+    const img=new Image();
+    img.onload=()=>{_imageCache.set(dataUrl,img);if(onLoad)onLoad();};
+    img.src=dataUrl;
+    if(img.complete&&img.naturalWidth>0){_imageCache.set(dataUrl,img);return img;}
+  }
+  return null;
+}
+
+export function drawShape(ctx, s, onAsyncLoad=null) {
   if(!s)return;
   if(s.type==='fill'){
     floodFillCanvas(ctx,s.x,s.y,s.fill||s.color||'#202633',s.tolerance??36);
+    return;
+  }
+  if(s.type==='image'){
+    const img=resolveDrawableImage(s.dataUrl,onAsyncLoad);
+    if(!img)return;
+    ctx.save();
+    ctx.drawImage(img,s.x??0,s.y??0,s.w??W,s.h??H);
+    ctx.restore();
     return;
   }
   ctx.save();
@@ -161,7 +188,8 @@ export function paint(canvas, shapes, {panX=0,panY=0,selectedIndices=[]}={}) {
   c.save();
   c.scale(canvas.width/W,canvas.height/H);
   if(panX||panY)c.translate(panX,panY);
-  shapes.forEach(s=>drawShape(c,s));
+  const rerun=()=>paint(canvas,shapes,{panX,panY,selectedIndices});
+  shapes.forEach(s=>drawShape(c,s,rerun));
   if(selectedIndices.length){
     c.save();
     c.strokeStyle='#2563eb';
