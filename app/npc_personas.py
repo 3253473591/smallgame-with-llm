@@ -43,6 +43,7 @@ class NpcPersona:
     character_id: str | None = None
     model_url: str | None = None
     portrait_url: str | None = None
+    motion: dict[str, Any] | None = None
 
     def public_identity(self) -> dict[str, str | None]:
         return {
@@ -152,6 +153,7 @@ def load_personas(path: str | Path | None = None) -> list[NpcPersona]:
                 persona=character.get("personality", "友好自然的本地 AI 陪玩角色。"),
                 character_id=character.get("id"), model_url=character.get("modelUrl"),
                 portrait_url=character.get("portraitUrl"),
+                motion=character.get("motion"),
             ))
     return personas
 

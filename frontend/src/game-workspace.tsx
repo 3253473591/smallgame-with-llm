@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { GameLayout } from './game-layout';
+import { GameLive2DStage } from './game-live2d';
 
 const StableGameLayout = memo(GameLayout);
 let controllerStartup: Promise<void> | null = null;
@@ -32,7 +33,7 @@ function startGameController(): Promise<void> {
   controllerStartup = (async () => {
     await script('/static/game_ui_registry.js?v=0.9.1');
     await script('/static/games/liars_dice.js?v=0.1.20');
-    await script('/static/app.js?v=0.9.89');
+    await script('/static/app.js?v=0.9.90');
   })();
   return controllerStartup;
 }
@@ -45,6 +46,7 @@ export function GameWorkspace() {
   }, []);
   return <>
     <StableGameLayout />
+    <GameLive2DStage />
     {error && <div role="alert">{error} <a href="/">返回游戏大厅</a></div>}
   </>;
 }

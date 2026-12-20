@@ -472,6 +472,9 @@ function showView(id) {
   ["loadingView", "unboundView", "lobbyView", "gameView"].forEach((viewId) => {
     $(viewId).classList.toggle("hidden", viewId !== id);
   });
+  if (id !== "gameView") {
+    window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: null } }));
+  }
 }
 
 function showNotice(text, error = false, emphasize = false) {
@@ -4483,6 +4486,7 @@ function renderSpectatorPerspective() {
 }
 
 function renderGame(nextRoom, message = "", timeline = []) {
+  window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: nextRoom } }));
   if (!room || room.room_id !== nextRoom.room_id || viewerPlayerIdFor(room) !== viewerPlayerIdFor(nextRoom)) {
     delete $("recentChatMessages").dataset.roomId;
     $("chatInput").value = "";

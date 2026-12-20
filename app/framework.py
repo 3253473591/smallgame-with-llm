@@ -174,6 +174,31 @@ def _decorate(room: dict) -> dict:
     settlement_deltas = (result.get("result") or {}).get("settlement_deltas", {})
     avatar_urls: dict[str, str | None] = {}
     characters: dict[str, str | None] = {}
+    live2d_by_persona: dict[str, dict] = {}
+    fallback_live2d_pool: list[dict] = []
+    from . import shared_ai as _shared_ai
+    if _shared_ai.shared_enabled():
+        _roster = _shared_ai.roster()
+        _chars = {c["id"]: c for c in _roster.get("characters", []) if isinstance(c, dict) and c.get("id")}
+        for _c in _chars.values():
+            if _c.get("modelUrl"):
+                fallback_live2d_pool.append({
+                    "character_id": _c["id"],
+                    "model_url": _c.get("modelUrl"),
+                    "portrait_url": _c.get("portraitUrl"),
+                    "motion": _c.get("motion") or {},
+                })
+        for _pl in _roster.get("players", []):
+            _c = _chars.get(_pl.get("characterId"))
+            if _c and _c.get("modelUrl") and _pl.get("id"):
+                _meta = {
+                    "character_id": _c["id"],
+                    "model_url": _c.get("modelUrl"),
+                    "portrait_url": _c.get("portraitUrl"),
+                    "motion": _c.get("motion") or {},
+                }
+                live2d_by_persona[f"shared-{_pl['id']}"] = _meta
+                live2d_by_persona[_pl["id"]] = _meta
     if any(
         item.get("participant_kind") == "system_npc"
         for item in result["participants"]
@@ -185,11 +210,19 @@ def _decorate(room: dict) -> dict:
                 for persona in personas
             }
             characters = {persona.id: persona.character_id for persona in personas if persona.character_id}
+            for persona in personas:
+                if persona.model_url:
+                    live2d_by_persona[persona.id] = {
+                        "character_id": persona.character_id,
+                        "model_url": persona.model_url,
+                        "portrait_url": persona.portrait_url,
+                        "motion": persona.motion or {},
+                    }
         except PersonaConfigError:
             # Existing rooms remain readable if an administrator temporarily
             # removes or repairs the external persona/avatar inventory.
             avatar_urls = {}
-    for participant in result["participants"]:
+    for idx, participant in enumerate(result["participants"]):
         is_npc = participant.get("participant_kind") == "system_npc"
         participant["controller"] = participant.get("participant_kind")
         if not is_npc:
@@ -204,6 +237,15 @@ def _decorate(room: dict) -> dict:
         character = characters.get(participant.get("npc_persona_id"))
         if character:
             participant["character_id"] = character
+        if participant.get("role") == "ai":
+            l2d = (
+                live2d_by_persona.get(participant.get("npc_persona_id") or "")
+                or live2d_by_persona.get(participant.get("player_id") or "")
+            )
+            if l2d is None and fallback_live2d_pool:
+                l2d = fallback_live2d_pool[idx % len(fallback_live2d_pool)]
+            if l2d is not None:
+                participant["live2d"] = l2d
         participant["settlement_delta"] = settlement_deltas.get(
             participant["player_id"]
         )
