@@ -564,8 +564,16 @@ def prepare() -> tuple[Path, str, int, dict[str, str]]:
     require_supported_python()
     load_local_env()
     cleanup_pymahjong_build_artifacts()
-    python = ensure_venv()
-    install_dependencies(python)
+    current_python = Path(sys.executable)
+    if (
+        os.getenv("DUEL_USE_CURRENT_PYTHON") == "1"
+        and core_dependencies_importable(current_python)
+        and modules_importable(current_python, ("MahjongGB",))
+    ):
+        python = current_python
+    else:
+        python = ensure_venv()
+        install_dependencies(python)
     node = resolve_node_binary()
     check_node_bridges(node)
     port = local_port()
