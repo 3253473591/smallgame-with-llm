@@ -124,7 +124,8 @@ class GemMerchantDataTests(unittest.TestCase):
         self.assertEqual(entry["display_name"], "宝石商人")
         self.assertEqual(entry["category"], "tabletop")
         self.assertEqual(entry["allowed_player_counts"], [2])
-        self.assertFalse(entry["supports_npcs"])
+        self.assertTrue(entry["supports_npcs"])
+        self.assertTrue(entry["uses_local_npc_strategy"])
         self.assertTrue(entry["supports_stakes"])
         game = get_game("gem_merchant")
         for heading in ("【目标】", "【行动】", "【特殊规则】", "【胜负】"):
@@ -639,8 +640,8 @@ class GemMerchantIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 requests.append(request)
                 raise RuntimeError("exercise authoritative fallback")
         moved = await takeover.run_timeout_turn(room["room_id"], FailingProvider())
-        self.assertEqual(len(requests), 1)
-        self.assert_no_secret(requests[0].payload(), secret)
+        self.assertEqual(requests, [])
+        self.assert_no_secret(framework.project_room_for_viewer(room, actor["player_id"]), secret)
         self.assertEqual(moved["revision"], room["revision"] + 1)
         self.assertEqual(moved["participants"], room["participants"])
 

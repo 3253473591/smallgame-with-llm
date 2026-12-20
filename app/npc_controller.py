@@ -633,14 +633,13 @@ async def run_current_npc_turn(
         # When the user explicitly chose a configured LLM model (shared-*),
         # let that model play and chat in character, falling back seamlessly to
         # the local strategy if the provider is unavailable or errors out.
-        active_provider = provider or get_npc_provider()
         prefer_llm = (
             str(actor.get("npc_persona_id") or "").startswith("shared-")
-            and active_provider.available
             and len(legal_actions) > 1
             and not ticket.stale_recovery
         )
-        if prefer_llm:
+        active_provider = (provider or get_npc_provider()) if prefer_llm else None
+        if active_provider is not None and active_provider.available:
             try:
                 request, action_map = _decision_request(
                     room, npc_player_id, legal_actions
