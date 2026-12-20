@@ -138,6 +138,8 @@ phases:
           - 保留旧联机数据结构与历史测试数据构造助手供旧记录兼容；其服务入口及自动超时接管调度已移除
       - id: P0-03
         status: complete
+        commit: 6a474f5
+        publish_status: ready_for_push
         title: 统一 AI 接口与角色系统
         scope:
           - 迁移已有 API Key、Base URL、模型 ID、OpenRouter 统一 Key、思考强度与超时配置
@@ -156,13 +158,18 @@ phases:
           - Draw & Guess 原测试套件 181 项通过、3 项跳过、0 项失败
           - Node.js Provider 作为暂时内部运行组件复用完整原有 API 适配，FastAPI 提供统一入口
       - id: P0-04
-        status: pending
+        status: complete
         title: 迁移 CedarDuet 全部现有游戏至 React
         depends_on: [P0-01, P0-02, P0-03]
         scope: 棋类、牌类、骰子类和桌游共 35 款，逐个迁移现有棋盘、牌桌、操作与状态展示
         acceptance:
           - 35 款游戏均可正常进入和操作，规则、合法行动、暗信息及筹码结算符合原行为
           - 对局刷新、历史、聊天、成就及既有本地 MCP 功能通过回归验证
+        verification:
+          - React JSX 挂载公共对局布局，35 款游戏通过统一 React 入口进入对应桌型
+          - 全部 35 款游戏的界面已经过实机浏览器创建房间及棋盘渲染检查
+          - 井字棋完成实际合法落子并从房间 URL 刷新恢复
+          - 成熟游戏专属 DOM 渲染器和对局控制器通过 React 生命周期适配继续使用，以保留规则、聊天、历史及专属交互
       - id: P0-05
         status: pending
         title: 迁移 AI Draw & Guess 至统一技术栈

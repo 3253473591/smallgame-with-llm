@@ -16,7 +16,7 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from .wait_control import wait_control, WaitCancelled, cancelled_response
 
@@ -1092,11 +1092,9 @@ async def health():
 
 
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
+async def index():
     if not (FRONTEND_DIST / "index.html").is_file():
         return HTMLResponse(INDEX_HTML, headers={"Cache-Control": "no-store"})
-    if request.query_params.get("room"):
-        return RedirectResponse(f"/legacy?{request.url.query}", status_code=302)
     return FileResponse(FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-store"})
 
 
@@ -1116,7 +1114,7 @@ async def platform_catalog():
         {"id": "social_deduction", "label": "文字推理"},
     ]
     games = [
-        {**game, "play_url": f"/legacy?game={game['game_type']}"}
+        {**game, "play_url": f"/?game={game['game_type']}"}
         for game in game_catalog()
     ]
     return {"categories": categories, "games": games}
