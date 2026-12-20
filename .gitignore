@@ -1,0 +1,38 @@
+# Local reference repositories, dependencies, and resources
+/reference/
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+dist/
+coverage/
+
+# Local credentials and game data
+.env
+.env.*
+!.env.example
+.local/
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/app/config/npc_personas/*.json
+!/app/config/npc_personas/_schema.json
+!/app/config/npc_personas/_example.json
+/app/config/npc_avatars/*
+!/app/config/npc_avatars/README.md
+/third_party/pymahjonggb/build/
+/third_party/pymahjonggb/*.egg-info/
+
+# Independently installed Live2D resources
+/public/models/
+/public/vendor/live2dcubismcore*
+
+.DS_Store
+Thumbs.db
+
+# Optional locally installed upstream font
+/draw_guess/public/fonts/LXGWWenKai-Medium.ttf

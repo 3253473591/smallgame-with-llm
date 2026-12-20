@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>双弈 · CEDAR TOY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=0.9.60">
+  <link rel="stylesheet" href="/static/games/checkers.css?v=0.1.0">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-leading">
+        <a class="home-link" href="/" aria-label="返回游戏大厅">←</a>
+        <a class="brand" href="/" aria-label="返回双弈首页">
+          <span class="pixel-logo"></span>
+          <span>CEDAR TOY</span>
+        </a>
+      </div>
+      <div class="top-actions">
+        <span class="service-badge">DUEL / 双弈</span>
+        <span id="pairLabel" class="pair-label">IDENTITY CHECK...</span>
+        <div class="chip-wallet-actions" aria-label="我的筹码入口">
+          <a id="chipBalanceLink" class="chip-balance-link" href="/chips"
+             aria-label="我的筹码，进入筹码中心">
+            <span class="chip-wallet-icon" aria-hidden="true">🪙</span>
+            <strong id="humanChipBalance" class="chip-balance"
+                    aria-label="当前人类筹码余额">—</strong>
+          </a>
+          <a id="chipCenterLink" class="chip-center-button" href="/chips">
+            <span class="chip-center-label">筹码中心</span><span id="chipCenterUnreadBadge" class="unread-badge hidden"
+              aria-label="筹码中心未读数量">0</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="duel-main">
+      <section id="loadingView" class="gate-view pixel-card">
+        <span class="gate-glyph">棋</span>
+        <p class="eyebrow">LOADING BOUND PAIR...</p>
+      </section>
+
+      <section id="unboundView" class="gate-view pixel-card hidden">
+        <span class="gate-glyph">!</span>
+        <div>
+          <p class="eyebrow">IDENTITY REQUIRED</p>
+          <h1>请从 toy.cedarstar.org 首页登录进入</h1>
+          <p>登录后可以与绑定小机对局，也可以通过邀请码与熟人联机。</p>
+        </div>
+        <a class="pixel-btn" href="https://toy.cedarstar.org/">返回首页登录 →</a>
+      </section>
+
+      <section id="lobbyView" class="lobby-view hidden">
+        <div class="lobby-header">
+          <div class="lobby-title-row">
+            <h1>双弈</h1>
+            <button id="notificationBell" class="notification-bell lobby-notification-bell" type="button"
+                    aria-label="对局通知（未读0）" title="对局通知" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 2h6v2h2v2h2v8h2v4H3v-4h2V6h2V4h2V2zm-2 6v6h10V8h-2V6H9v2H7zm2 12h6v2H9v-2z"></path>
+              </svg>
+              <span id="notificationUnreadBadge" class="unread-badge hidden"
+                    aria-label="通知未读数量">0</span>
+            </button>
+          </div>
+          <p id="heroPair" class="hero-pair">正在读取你的小机清单</p>
+        </div>
+
+        <p id="notice" class="notice" role="status"></p>
+
+        <div class="invite-entry">
+          <button id="inviteCreateEntry" class="pixel-btn" type="button">邀请联机</button>
+          <button id="inviteJoinEntry" class="pixel-btn secondary" type="button">加入联机房间</button>
+        </div>
+        <dialog id="inviteDialog" class="pixel-card invite-dialog">
+          <div class="invite-dialog-content">
+            <div class="invite-dialog-head">
+              <span class="tag pink">INVITE</span>
+              <h2 id="inviteDialogTitle">邀请联机</h2>
+            </div>
+            <div id="inviteCreateFields" class="invite-dialog-fields">
+              <div class="pixel-field">
+                <span>游戏</span>
+                <div class="game-type-selects">
+                  <select id="inviteCategory" aria-label="邀请联机游戏分类">
+                    <option value="board">棋</option>
+                    <option value="card">牌</option>
+                    <option value="dice">骰</option>
+                    <option value="tabletop">桌游</option>
+                  </select>
+                  <select id="inviteGame" aria-label="邀请联机具体游戏"></select>
+                </div>
+              </div>
+              <label class="pixel-field"><span>目标人数</span><select id="inviteCount"></select></label>
+              <div id="inviteAiField" class="pixel-field ai-multi-field">
+                <span id="inviteAiLabel">带上自家小机</span>
+                <button id="inviteAiTrigger" class="ai-multi-trigger" type="button"
+                        aria-haspopup="listbox" aria-expanded="false" aria-controls="inviteAiMenu"
+                        aria-labelledby="inviteAiLabel inviteAiSummary" aria-describedby="inviteAiHint">
+                  <span id="inviteAiSummary" class="ai-multi-name">可选，不带小机</span>
+                  <span class="ai-multi-caret" aria-hidden="true">▾</span>
+                </button>
+                <div id="inviteAiMenu" class="ai-multi-menu hidden" role="listbox"
+                     aria-multiselectable="true" aria-labelledby="inviteAiLabel"></div>
+              </div>
+              <p id="inviteAiHint" class="invite-note" role="status"></p>
+              <label class="pixel-field">
+                <span>本局筹码</span>
+                <input id="inviteStake" type="number" min="0" step="1" inputmode="numeric" value="0" aria-describedby="inviteStakeHint">
+              </label>
+              <p id="inviteStakeHint" class="invite-note">0 为娱乐局。</p>
+              <label class="pixel-field">
+                <span>超时接管</span>
+                <select id="inviteTimeout" aria-describedby="inviteTimeoutHint">
+                  <option value="0" selected>关闭</option>
+                  <option value="90">90 秒</option>
+                  <option value="180">180 秒</option>
+                </select>
+              </label>
+              <p id="inviteTimeoutHint" class="invite-note">超时由 NPC 临时代操作，可随时接回。</p>
+            </div>
+            <div id="inviteJoinFields" class="invite-dialog-fields hidden">
+              <label class="pixel-field"><span>邀请码</span><input id="inviteCodeInput" maxlength="12" autocomplete="off"></label>
+              <p id="invitePreview" class="invite-preview"></p>
+            </div>
+            <p id="inviteError" class="invite-error" role="status"></p>
+            <div class="invite-dialog-actions">
+              <button id="inviteSubmit" class="pixel-btn" type="button">创建邀请房</button>
+              <button id="inviteDismiss" class="pixel-btn secondary" type="button">取消</button>
+            </div>
+          </div>
+        </dialog>
+        <div class="lobby-stack">
+          <section class="section-panel pixel-card create-panel">
+            <div class="section-head">
+              <div>
+                <span class="tag pink">NEW GAME</span>
+                <h2>开新对局</h2>
+              </div>
+            </div>
+            <div class="create-form">
+              <div class="create-form create-config">
+              <div class="participant-picker" data-selection-mode="single">
+                <label id="aiSingleField" class="pixel-field">
+                  <span>选对手</span>
+                  <select id="aiPlayer" aria-describedby="participantHint"></select>
+                </label>
+                <div id="aiMultiField" class="pixel-field ai-multi-field hidden">
+                  <span id="aiMultiLabel">选对手</span>
+                  <button id="aiMultiTrigger" class="ai-multi-trigger" type="button"
+                          aria-haspopup="listbox" aria-expanded="false"
+                          aria-controls="aiMultiMenu" aria-labelledby="aiMultiLabel aiMultiSummary"
+                          aria-describedby="participantHint">
+                    <span id="aiMultiSummary">请选择对手</span>
+                    <span class="ai-multi-caret" aria-hidden="true">▾</span>
+                  </button>
+                  <div id="aiMultiMenu" class="ai-multi-menu hidden" role="listbox"
+                       aria-multiselectable="true" aria-labelledby="aiMultiLabel"></div>
+                </div>
+              </div>
+              <div class="pixel-field">
+                <span>棋种 <span id="gameTokenEstimate" style="color:#c95f72;font-family:system-ui,sans-serif;">（约20–60 token/轮）</span></span>
+                <div class="game-type-selects">
+                  <select id="gameCategory" aria-label="游戏分类">
+                    <option value="board">棋</option>
+                    <option value="card">牌</option>
+                    <option value="dice">骰</option>
+                    <option value="tabletop">桌游</option>
+                  </select>
+                  <select id="gameType" aria-label="具体游戏">
+                    <option value="banqi">翻翻棋 / 2人</option>
+                    <option value="checkers">西洋跳棋 / 2人</option>
+                    <option value="chinese_checkers">中国跳棋 / 2、3、4、6人</option>
+                    <option value="jungle">斗兽棋 / 2人</option>
+                    <option value="junqi">军棋 / 2人</option>
+                    <option value="othello">黑白棋 / 2人</option>
+                    <option value="tictactoe">井字棋 / 2人</option>
+                    <option value="connect4">四子连珠 / 2人</option>
+                    <option value="gomoku">五子棋 / 2人</option>
+                    <option value="go">围棋 / 2人</option>
+                    <option value="xiangqi">象棋 / 2人</option>
+                    <option value="chess">国际象棋 / 2人</option>
+                    <option value="dots_boxes">点格棋 / 2–4人</option>
+                    <option value="uno">UNO / 2–6人</option>
+                  </select>
+                </div>
+              </div>
+              <div class="create-settings">
+              <label class="pixel-field">
+                <span class="first-player-label">谁先走</span>
+                <select id="mode">
+                  <option value="human_first">你先手</option>
+                  <option value="ai_first">小机先手</option>
+                  <option value="random">随机</option>
+                </select>
+              </label>
+              <label class="pixel-field stake-field">
+                <span>本局筹码</span>
+                <input id="stake" type="number" min="0" step="1" inputmode="numeric" value="0" aria-describedby="stakeHint gameStakeHint">
+                <small id="gameStakeHint" class="stake-game-hint" aria-live="polite"></small>
+              </label>
+              </div>
+              <div id="multiplayerOptions" class="multiplayer-options hidden">
+                <label class="pixel-field">
+                  <span>目标桌型</span>
+                  <select id="targetPlayerCount"></select>
+                </label>
+                <label class="npc-fill-toggle">
+                  <input id="fillWithNpcs" type="checkbox" checked>
+                  <span>空位由 NPC 补齐</span>
+                </label>
+                <p id="npcProviderHint" class="npc-provider-hint" aria-live="polite"></p>
+              </div>
+              </div>
+              <button id="createButton" class="pixel-btn create-submit" type="button" disabled>创建对局 →</button>
+            </div>
+            <div id="seatPreview" class="seat-preview hidden" aria-label="座位预览" aria-live="polite"></div>
+            <div id="participantHint" class="create-note">
+              <span>●</span>
+              <p id="stakeHint"><span class="stake-default-copy" style="color:inherit">筹码必须是大于等于 0 的整数；0 筹码直接开局，非零筹码需对方确认，余额可为负。</span></p>
+            </div>
+          </section>
+
+          <section id="pendingPanel" class="section-panel pixel-card pending-panel hidden">
+            <div class="section-head compact-head">
+              <div>
+                <span class="tag pink">PENDING</span>
+                <h2>待确认</h2>
+              </div>
+            </div>
+            <div id="pendingList" class="pending-list"></div>
+          </section>
+
+          <section class="section-panel pixel-card room-panel" aria-label="房间列表">
+            <div class="room-list-topbar">
+              <div id="roomListScope" class="room-scope-tabs" role="tablist" aria-label="房间列表范围">
+                <button id="roomScopeMine" type="button" role="tab" data-room-scope="mine" aria-selected="true" aria-controls="roomScopePanel" tabindex="0">我的</button>
+                <button id="roomScopeMachines" type="button" role="tab" data-room-scope="machines" aria-selected="false" aria-controls="roomScopePanel" tabindex="-1">围观小机</button>
+              </div>
+              <button id="refreshRoomsButton" class="room-list-refresh" type="button" aria-label="刷新房间列表" title="刷新房间列表">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M19 10a7 7 0 0 0-12-4L4 9m16 6-3 3a7 7 0 0 1-12-4"/></svg>
+              </button>
+            </div>
+            <div id="roomScopePanel" class="room-panel-body" role="tabpanel" aria-labelledby="roomScopeMine">
+              <p id="roomScopeHint" class="room-scope-hint" aria-hidden="true">仅可观战，不能操作对局。</p>
+              <div id="roomList" class="room-list"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="gameView" class="game-view hidden">
+        <section id="inviteRoomPanel" class="pixel-card hidden" aria-live="polite"></section>
+        <header class="game-header pixel-card">
+          <div class="game-toolbar">
+            <button id="backButton" class="pixel-btn secondary game-nav-btn" type="button">← 房间列表</button>
+            <div class="game-heading">
+              <span id="gameBadge" class="tag pink">GAME</span>
+              <h1 id="gameTitle">双弈</h1>
+            </div>
+            <div class="game-toolbar-actions" aria-label="对局操作">
+              <button id="refreshButton" class="pixel-btn secondary compact" type="button" aria-label="刷新局面">刷新</button>
+              <button id="rulesButton" class="pixel-btn secondary compact" type="button"
+                      aria-expanded="false" aria-controls="rulesDrawer">规则</button>
+              <button id="resignButton" class="pixel-btn danger compact" type="button">认输</button>
+              <button id="reclaimControl" class="pixel-btn secondary compact hidden" type="button">接回操作</button>
+            </div>
+          </div>
+
+          <section class="game-meta" aria-label="对局信息">
+            <div class="game-meta-line game-meta-primary">
+              <span class="game-meta-item room-number-item">
+                <span class="game-meta-label">房间号</span>
+                <strong id="roomId" class="room-number-value">—</strong>
+                <button id="copyRoomButton" class="room-copy-button" type="button"
+                        aria-label="复制房间号">
+                  <span class="room-copy-label" aria-hidden="true">复制</span>
+                </button>
+              </span>
+              <span class="game-meta-separator" aria-hidden="true">·</span>
+              <span class="game-meta-item">
+                <span class="game-meta-label">状态</span>
+                <strong id="status">—</strong>
+              </span>
+              <span class="game-meta-separator" aria-hidden="true">·</span>
+              <span class="game-meta-item">
+                <span class="game-meta-label">筹码</span>
+                <strong id="roomStake">娱乐局</strong>
+              </span>
+            </div>
+            <div class="game-meta-line game-meta-secondary">
+              <div id="spectatorPerspective" class="game-meta-line spectator-perspective hidden">
+                <label for="spectatorSelect" class="game-meta-label">视角</label>
+                <select id="spectatorSelect" class="room-scope-select" aria-label="围观小机视角"></select>
+                <span id="spectatorName" role="button" tabindex="0"></span>
+              </div>
+              <span id="roundMeta" class="game-meta-item hidden">
+                <strong id="roundText"></strong>
+              </span>
+              <span id="roundSeparator" class="game-meta-separator hidden" aria-hidden="true">·</span>
+              <span class="game-meta-item turn-item">
+                <strong id="turn">—</strong>
+              </span>
+            </div>
+          </section>
+        </header>
+        <p id="gameMessage" class="notice" role="status"></p>
+
+        <section id="resultBanner" class="result-banner hidden" aria-live="polite">
+          <span>GAME RESULT</span>
+          <div class="result-banner-copy">
+            <strong id="resultBannerText">对局结束</strong>
+            <small id="roomRetentionStatus">自动删除时间加载中</small>
+          </div>
+          <button id="togglePreserveButton" class="pixel-btn secondary compact" type="button">保留此对局</button>
+        </section>
+
+        <section class="battle-stage pixel-card" id="battleStage">
+          <div class="battle-main-column">
+            <div id="opponentRow" class="player-row opponent-row">
+              <div class="player-identity">
+                <span id="aiAvatar" class="player-avatar ai-avatar" aria-hidden="true">🤖</span>
+                <strong id="aiName" class="player-name ai-name">你的小机</strong>
+              </div>
+              <p id="aiSpeech" class="speech-bubble ai-speech hidden"></p>
+            </div>
+
+            <div id="tableLayout" class="table-layout layout-duel count-2" data-player-count="2">
+              <div id="roomParticipants" class="room-participants count-2 hidden"
+                   aria-label="围桌席位"></div>
+
+              <div id="sharedSpeechSlot" class="shared-speech-slot hidden" aria-live="polite">
+                <div id="sharedSpeech" class="speech-bubble shared-speech empty" aria-hidden="true">
+                  <span id="sharedSpeechAvatar" class="shared-speech-avatar" aria-hidden="true"></span>
+                  <span class="shared-speech-copy">
+                    <strong id="sharedSpeechName"></strong>
+                    <span id="sharedSpeechText"></span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="board-zone">
+                <div class="board-frame">
+                  <div id="board" class="board" aria-label="棋盘"></div>
+                </div>
+                <div id="gameControls" class="game-controls hidden"
+                     aria-label="游戏专属操作"></div>
+                <div id="moveConfirm" class="move-confirm">
+                  <span id="selectionHint">请先在棋盘上选择落点</span>
+                  <button id="confirmMoveButton" class="pixel-btn" type="button" disabled>落子</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="viewerParticipantSlot" class="viewer-participant-row hidden">
+              <p id="viewerSpeech" class="speech-bubble human-speech viewer-speech hidden"
+                 aria-hidden="true" aria-live="polite">
+                <span id="viewerSpeechText" class="speech-bubble-text"></span>
+              </p>
+              <div id="viewerParticipant" class="viewer-participant-slot hidden"
+                   aria-label="我的席位"></div>
+            </div>
+
+            <div id="humanRow" class="player-row human-row">
+              <div class="player-identity">
+                <span id="humanAvatar" class="player-avatar human-avatar" aria-hidden="true"></span>
+                <strong id="humanName" class="player-name human-name">你</strong>
+              </div>
+              <p id="humanSpeech" class="speech-bubble human-speech hidden">
+                <span id="humanSpeechText" class="speech-bubble-text"></span>
+              </p>
+            </div>
+
+            <section id="privateStatePanel" class="private-state-panel pixel-card hidden"
+                     aria-label="我的信息，仅自己可见">
+              <span class="tag pink">我的信息 · PRIVATE</span>
+              <div id="privateStateContent"></div>
+            </section>
+          </div>
+
+          <section id="gameChatArea" class="game-chat-area" aria-label="对局聊天">
+            <div id="recentChatFeed" class="recent-chat-feed hidden" aria-label="最近发言">
+              <div class="recent-chat-heading" aria-hidden="true">最近发言</div>
+              <ol id="recentChatMessages" class="recent-chat-messages" aria-live="polite"></ol>
+            </div>
+            <p class="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。</p>
+            <div class="chat-compose game-compose">
+              <div id="mentionOptions" class="mention-options hidden" role="listbox" aria-label="房间成员"></div>
+              <input id="chatInput" maxlength="500" type="text" placeholder="说点什么…" aria-label="消息内容"
+                     role="combobox" aria-autocomplete="list" aria-controls="mentionOptions" aria-expanded="false" autocomplete="off">
+              <button id="sendMessageButton" class="pixel-btn secondary" type="button">发送</button>
+            </div>
+          </section>
+        </section>
+
+        <button id="historyDrawerTab" class="history-drawer-tab" type="button"
+                aria-expanded="false" aria-controls="historyDrawerPanel">
+          <span>📜对局记录</span>
+        </button>
+      </section>
+    </main>
+
+  </div>
+
+  <div id="rulesScrim" class="drawer-scrim" aria-hidden="true">
+    <section id="rulesDrawer" class="rules-drawer" role="dialog" aria-modal="true"
+             aria-labelledby="rulesTitle" aria-describedby="rulesGuide">
+      <div class="drawer-head">
+        <div>
+          <span class="tag pink">RULE BOOK</span>
+          <h2 id="rulesTitle">游戏规则</h2>
+        </div>
+        <button id="closeRulesButton" class="pixel-btn secondary drawer-close" type="button" aria-label="关闭规则">×</button>
+      </div>
+      <p id="rulesGuide" class="rules-guide">建议先看目标，再看行动与特殊规则。</p>
+      <div id="rulesText" class="rules-content" tabindex="0" aria-label="规则正文"></div>
+    </section>
+  </div>
+
+  <div id="historyDrawer" class="history-drawer" aria-hidden="true">
+    <aside id="historyDrawerPanel" class="history-drawer-panel" role="dialog" aria-label="对局记录">
+      <div class="history-head">
+        <span class="terminal-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div>
+          <strong>对局记录</strong>
+          <small>共享时间线</small>
+        </div>
+        <button id="closeHistoryButton" class="history-close" type="button" aria-label="关闭对局记录">×</button>
+      </div>
+      <ol id="timeline" class="history-list" aria-live="polite"></ol>
+    </aside>
+  </div>
+
+  <dialog id="dissolveRoomDialog" class="pixel-card invite-dialog dissolve-room-dialog"
+          aria-labelledby="dissolveRoomTitle" aria-describedby="dissolveRoomDescription">
+    <div class="invite-dialog-head">
+      <h2 id="dissolveRoomTitle">确定解散房间？</h2>
+    </div>
+    <p id="dissolveRoomDescription" class="wait-mode-modal-copy"></p>
+    <div class="invite-dialog-actions">
+      <button id="dissolveRoomCancel" class="pixel-btn secondary" type="button" autofocus>取消</button>
+      <button id="dissolveRoomConfirm" class="pixel-btn danger" type="button">确认解散</button>
+    </div>
+  </dialog>
+
+  <div id="waitModeModal" class="wait-mode-modal-backdrop hidden"
+       role="dialog" aria-modal="true" aria-labelledby="waitModeModalTitle"
+       aria-describedby="waitModeModalDescription" aria-hidden="true">
+    <section class="wait-mode-modal pixel-card">
+      <button id="dismissWaitModeModalButton" class="wait-mode-modal-close" type="button"
+              aria-label="仅关闭本次提示" title="仅关闭本次提示">×</button>
+      <span class="tag pink">ROOM TIP</span>
+      <h2 id="waitModeModalTitle">挂等模式</h2>
+      <p id="waitModeModalDescription" class="wait-mode-modal-copy">想让小机自动接着下？回聊天窗口告诉它「开启挂等模式」。开启后，小机会用约 30 秒一次的短心跳持续等待；一次心跳结束不代表退出，轮到它时会自动继续。</p>
+      <div class="wait-mode-modal-actions" aria-label="挂等提示偏好">
+        <button id="closeWaitModalTodayButton" class="pixel-btn secondary" type="button">今日关闭</button>
+        <button id="closeWaitModalForeverButton" class="pixel-btn" type="button">永久关闭</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="resultModal" class="result-modal-backdrop hidden"
+       role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+    <section class="result-modal pixel-card">
+      <span class="tag pink">GAME OVER</span>
+      <h2 id="resultModalTitle">对局结束</h2>
+      <strong id="resultModalText">和棋</strong>
+      <section id="partyResultRanking" class="liars-final-ranking hidden" aria-label="酒桌最终排名"></section>
+      <label class="result-preserve-option" for="resultPreserveCheckbox">
+        <input id="resultPreserveCheckbox" type="checkbox"
+               aria-describedby="resultRetentionHint resultModalMessage">
+        <span class="result-preserve-copy">
+          <strong>保留本局棋谱和聊天记录</strong>
+          <small id="resultRetentionHint">自动删除时间加载中</small>
+        </span>
+      </label>
+      <p id="resultModalMessage" class="result-modal-message"
+         role="status" aria-live="polite"></p>
+      <div class="result-modal-actions result-action-row" aria-label="对局后续操作">
+        <button id="rematchButton" class="pixel-btn" type="button">再来一局</button>
+        <button id="finishGameButton" class="pixel-btn secondary" type="button">结束对局</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="notificationModal" class="notification-modal-backdrop hidden"
+       role="dialog" aria-modal="true" aria-labelledby="notificationModalTitle"
+       aria-describedby="notificationModalHint" aria-hidden="true">
+    <section class="notification-modal pixel-card">
+      <div class="notification-modal-head">
+        <div>
+          <span class="tag pink">NOTICES</span>
+          <h2 id="notificationModalTitle">对局通知</h2>
+        </div>
+        <button id="closeNotificationModalButton"
+                class="notification-modal-close" type="button"
+                aria-label="关闭对局通知">×</button>
+      </div>
+      <p id="notificationModalHint" class="notification-modal-hint"></p>
+      <div id="notificationList" class="notification-list" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="pixel-toast" role="status" aria-live="polite"></div>
+  <script src="/static/game_ui_registry.js?v=0.9.1"></script>
+  <script src="/static/games/liars_dice.js?v=0.1.20"></script>
+  <!-- Non-legacy game renderers autoload from catalog before app interaction. -->
+  <script src="/static/app.js?v=0.9.86"></script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+schema_version: 1
+project: smallgame-with-llm
+title: 本地 AI 陪玩平台重构计划
+status: approved
+implementation_status: in_progress
+execution:
+  start_condition: 当前 Codex 五小时限额窗口结束
+  initial_phase: P0
+  priority_order: [P0, P1, P2, P3]
+  worktree_policy: 保留 reference 中两个项目的现有未提交改动，复制源码至主项目根目录的 app、third_party、draw_guess 等目录，所有改造在复制后的文件中进行
+  progress_tracking: 每完成一个 goal 更新对应任务的 status，并附上验证结果及提交哈希
+
+repositories:
+  primary: .
+  primary_remote: https://github.com/3253473591/smallgame-with-llm.git
+  reference_projects:
+    - name: cedarduet
+      path: reference/cedarduet
+      upstream: https://github.com/Zizuixixiang/cedarduet.git
+    - name: ai-draw-guess
+      path: reference/ai-draw-guess
+      upstream: https://github.com/kirobani/ai-draw-guess.git
+  paths_relative_to_workspace: true
+  attribution: 在主项目 README 致谢两个原项目，迁移代码及资源时保留其原始版权、许可和第三方声明
+
+git_workflow:
+  goal_unit: phases 中各任务的 id（例如 P0-01）
+  development_branch: feat/local-ai-game-platform
+  publish_remote: origin
+  expected_publish_url: https://github.com/3253473591/smallgame-with-llm.git
+  remote_setup:
+    - 根目录作为独立 Git 仓库，origin 指向用户新建的 smallgame-with-llm 远程仓库
+    - 实施前核对根目录的 remote、分支状态，以及 reference 中两个项目的现有修改
+    - 参考项目保留原本的 Git 历史与上游 remote，迁移时读取其当前代码
+    - reference 目录属于本地迁移资料，通过根目录的 .gitignore 排除整个目录
+    - 如果用户仓库已有提交，在其现有提交基线上建立独立功能分支
+    - 如远程已有同名分支，先检查提交关系，继续该分支或选择新分支，避免覆盖已有提交
+  commit_policy:
+    - 每个 goal 完成对应的验收检查后立即创建一次 Git commit
+    - 提交前更新任务状态、验证结果，并将本 goal 对应代码和文档一并纳入提交
+    - 每个提交使用 goal ID 与明确的变更描述，保证可以独立审查与回退
+    - 避免将无关未提交改动、API 密钥、个人设置、录像、本地数据库和生成缓存混入提交
+    - 提交哈希通过 Git 历史或后续进度记录关联到 goal
+  publish_policy:
+    - 每完成一个 goal 并提交后，仅向 smallgame-with-llm 的独立功能分支推送，推送前再次确认目标仓库
+    - 禁止向两个原始上游仓库推送、直接修改上游默认分支或覆盖上游历史
+    - 禁止强制推送或丢弃已有远程提交，遇到非快进冲突时先核对并整合
+    - 需要同步原项目更新时，在对应 reference 仓库核对上游改动，再将适用的代码变更迁移到主项目
+  current_status: 根目录已初始化独立 Git 仓库，origin 指向指定仓库，开发分支以远程 main 初始提交为基线
+
+target_stack:
+  frontend: [React, TypeScript, Vite]
+  backend: [Python, FastAPI]
+  persistence: SQLite
+  game_rules: 复用现有 Python 游戏规则和必要的 Node.js 规则桥接
+  drawing: Canvas 2D 与版本化绘画操作协议
+  characters: 采用 ai-draw-guess 的立绘、Live2D、表情、动作与角色性格
+  ai_provider: 采用 ai-draw-guess 的 API 配置、协议适配、选手和模型目录
+  mcp: 统一本地接入，兼容两个项目已有的 MCP 玩法与选手
+  launch: 统一本地启动，开发和生产使用同一套 React 页面
+
+game_catalog:
+  source_of_truth: 后端游戏注册目录
+  categories:
+    - {id: board, label: 棋类, existing_count: 14}
+    - {id: card, label: 牌类, existing_count: 13}
+    - {id: dice, label: 骰子类, existing_count: 2}
+    - {id: tabletop, label: 桌游, existing_count: 6}
+    - {id: drawing, label: 绘画类, target_count: 1}
+    - {id: social_deduction, label: 文字推理, target_count: 3, priority: P3}
+  target_count_after_P0: 36
+  minimum_target_count_after_P3: 39
+  drawing_modes: [你画我猜, 画画接龙]
+  future_games: [狼人杀, 谁是卧底, 阿瓦隆]
+
+difficulty:
+  levels:
+    - {id: casual, label: 休闲, behavior: 轻松陪玩，适度容错}
+    - {id: advanced, label: 进阶, behavior: 有策略性和挑战性}
+    - {id: expert, label: 专家, behavior: 充分发挥模型推理能力}
+    - {id: extreme, label: 极限, behavior: 最高可用推理强度及适用的游戏引擎强度}
+  modes:
+    human_ai:
+      label: 人机陪玩
+      enabled: [casual, advanced, expert, extreme]
+      default: casual
+    ai_vs_ai:
+      label: AI 对弈
+      enabled: [expert, extreme]
+      disabled: [casual, advanced]
+      default: expert
+  validation:
+    - AI 对弈的休闲和进阶选项始终置灰，服务端拒绝无效档位
+    - 模式与难度配置保存在对局中，刷新或续局后保持一致
+    - 对局决策只使用该 AI 席位可见信息及权威合法动作
+    - 休闲和进阶通过策略、推理预算、搜索深度及合法候选动作控制强度
+    - 专家和极限根据游戏与模型能力选择更强策略，可用时接入成熟规则或专业引擎
+    - 文字推理游戏使用同一套难度标识和模式限制，控制推理、发言和阵营协作
+
+phases:
+  P0:
+    goal: 统一技术栈，重建大厅，完成现有游戏及角色与 AI 接口的集成
+    tasks:
+      - id: P0-01
+        status: complete
+        title: 建立 React 前端基础设施和分类大厅
+        scope: [Vite, TypeScript, 游戏注册目录, 分类导航, 游戏卡片, 角色席位, 公共对局组件]
+        acceptance:
+          - 根目录 Git 仓库已关联 smallgame-with-llm，独立功能分支可正常提交
+          - 本地启动可进入 React 大厅，分类由运行时目录生成
+          - 为文字推理类预留多角色发言、投票及隐藏身份的状态接口
+        verification:
+          - npm run build（TypeScript 与 Vite）成功
+          - FastAPI TestClient 验证 React 首页、静态资源、游戏目录和本地身份接口
+          - Chrome Playwright 验证全部 35 款游戏、分类筛选、搜索及按游戏进入对局
+          - 运行时目录分类为棋类 14、牌类 13、骰子类 2、桌游 6，炸飞机归桌游
+          - 现有参考项目源码复制完成，后续逐步迁移现有游戏界面
+      - id: P0-02
+        status: pending
+        title: 删除联机功能
+        depends_on: [P0-01]
+        scope:
+          - 删除首页邀请联机和加入联机房间入口
+          - 删除邀请码、远程真人组局、分享与加入接口及专属通知、配置和文档
+          - 清理 CedarToy 在线账号与远程身份绑定逻辑
+          - 保留本地对局、本地房间、NPC 席位、MCP 选手、观战以及本地历史
+        acceptance:
+          - 首页、路由、后端和 MCP 都不存在可创建或加入远程真人联机房间的入口
+          - 本地多人 AI 桌型与现有本地 MCP 功能仍可运行
+      - id: P0-03
+        status: pending
+        title: 统一 AI 接口与角色系统
+        scope:
+          - 迁移已有 API Key、Base URL、模型 ID、OpenRouter 统一 Key、思考强度与超时配置
+          - 支持原生及兼容 API、模型列表、模型验证、代理设置、Codex CLI 与 MCP 选手
+          - 采用 ai-draw-guess 的立绘、Live2D、表情、动作、角色性格和模型匹配规则
+          - 密钥始终保存在服务端，沿用正确的接口地址绑定和公开配置脱敏行为
+        acceptance:
+          - 用户可沿用已有配置和角色资源，无需重新填写密钥
+          - 同一角色能参与各类游戏，缺少 Live2D Core 或模型时能使用立绘或其他降级展示
+          - 新配置迁移可重试，旧配置、词库、录像和数据库得到保留
+      - id: P0-04
+        status: pending
+        title: 迁移 CedarDuet 全部现有游戏至 React
+        depends_on: [P0-01, P0-02, P0-03]
+        scope: 棋类、牌类、骰子类和桌游共 35 款，逐个迁移现有棋盘、牌桌、操作与状态展示
+        acceptance:
+          - 35 款游戏均可正常进入和操作，规则、合法行动、暗信息及筹码结算符合原行为
+          - 对局刷新、历史、聊天、成就及既有本地 MCP 功能通过回归验证
+      - id: P0-05
+        status: pending
+        title: 迁移 AI Draw & Guess 至统一技术栈
+        depends_on: [P0-01, P0-03]
+        scope:
+          - 将 Node.js HTTP 服务迁移至 FastAPI，前端迁移至 React
+          - 迁移普通局、AI 多人比赛、画画接龙、词库、题库难度、提示、聊天及赛后互动
+          - 保留已有绘画协议、MCP 玩家任务与会话、时间线、录像及素材导出兼容性
+          - 将它加入绘画类目录，共享角色、API 设置与启动入口
+        acceptance:
+          - 大厅包含 36 款游戏，普通你画我猜和画画接龙完整可用
+          - AI 可猜图和画图，API 与 MCP 两种玩家通道均可完成回合
+          - 现有录像能够读取和播放，导出内容与原格式兼容
+
+  P1:
+    goal: 完善陪玩体验、复盘、画板，并进行完整运行验证
+    tasks:
+      - id: P1-01
+        status: pending
+        title: 四档难度与 AI 对弈
+        depends_on: [P0-03, P0-04, P0-05]
+        scope:
+          - 实现 difficulty 中的四档配置与模式矩阵
+          - 为尚未支持 NPC 的游戏补齐决策能力，按游戏适配四档策略
+          - 调整 AI-only 对局的自动终止条件，使其能够完整进行
+          - 为陪玩和 AI 对弈模式分别应用适当的推理预算和对局节奏
+        acceptance:
+          - 人机陪玩默认休闲，全部四档可选
+          - AI 对弈默认专家，休闲和进阶置灰，极限可选
+          - 多种棋、牌、骰及桌游可完成纯 AI 对局和人机陪玩
+      - id: P1-02
+        status: pending
+        title: 对局记录与 AI 复盘
+        depends_on: [P1-01]
+        scope:
+          - 记录关键动作、决策、分数、状态与角色互动
+          - 赛后生成转折点、精彩操作、改进建议、候选行动及理由
+          - 提供逐步回放，适用棋类补充引擎评分
+        acceptance:
+          - 复盘可从已保存记录重新打开并定位关键回合
+          - 复盘严格遵守各款游戏的终局可见性和隐藏信息规则
+      - id: P1-03
+        status: pending
+        title: 升级内置画板及 AI 绘图
+        depends_on: [P0-05]
+        scope:
+          - 自由画笔、铅笔、马克笔、喷枪、橡皮、粗细与颜色
+          - 调色板、取色器、直线、曲线、矩形、椭圆、多边形、填充
+          - 选区、移动、缩放、旋转、画布平移、撤销和重做
+          - 版本化绘画操作协议、AI 渲染反馈、局部修改及分步回放
+          - 游戏规则下的 AI 绘图工具接口
+        acceptance:
+          - 新画板支持以上编辑功能且能实时用于玩家绘画
+          - AI 绘画能读取当前渲染结果并提交经过校验的增量修改
+          - 旧绘画记录和 JSON 笔画继续能够播放与导出
+      - id: P1-04
+        status: pending
+        title: 统一启动、数据迁移与回归测试
+        depends_on: [P1-01, P1-02, P1-03]
+        scope: [SQLite 数据迁移, 本地启动, 前端构建, 单元测试, 浏览器测试, AI 与 MCP 接入测试, 安装文档]
+        acceptance:
+          - 一次本地启动即可使用所有 36 款游戏及公共设置
+          - 所有原有游戏的规则与接口回归通过，关键浏览器操作验证通过
+          - 已有配置与记录完整迁移，迁移操作可重复执行
+
+  P2:
+    goal: Windows 原生画图集成
+    tasks:
+      - id: P2-01
+        status: pending
+        title: Windows 画图外部编辑及同步
+        depends_on: [P1-03]
+        scope: 安全创建临时画作、打开系统 Paint、同步已保存或粘贴图像、对局提交及回放
+        acceptance: 在 Windows 实机完成打开、编辑、保存、回传并提交本轮绘画的流程
+      - id: P2-02
+        status: pending
+        title: Windows 画图原生窗口嵌入实验
+        depends_on: [P2-01]
+        scope: 验证本机 Paint 与原生桌面宿主的窗口嵌入、焦点、缩放、DPI 及生命周期
+        acceptance:
+          - 如实机验证稳定，提供可切换的原生嵌入模式
+          - 如嵌入受系统版本限制，保留可用的外部编辑与图像同步流程
+
+  P3:
+    goal: 新增文字与社交推理游戏
+    tasks:
+      - id: P3-01
+        status: pending
+        title: 公共文字推理游戏框架
+        depends_on: [P0-01, P0-03, P1-01, P1-02]
+        scope: 回合发言、多人席位、私有角色与阵营、投票、时间线、AI 对话及复盘
+        acceptance: 支持公共四档难度、角色、API 配置、陪玩和 AI 对弈模式
+      - id: P3-02
+        status: pending
+        title: 狼人杀
+        depends_on: [P3-01]
+        scope: 身份隐藏、昼夜流程、角色技能、发言、投票、阵营胜负
+        acceptance: 可完成有人类参与及纯 AI 的完整对局，身份和规则投影正确
+      - id: P3-03
+        status: pending
+        title: 谁是卧底
+        depends_on: [P3-01]
+        scope: 词语分配、轮流描述、投票、淘汰、胜负及结算
+        acceptance: 可完成有人类参与及纯 AI 的完整对局，私有词语与投票规则正确
+      - id: P3-04
+        status: pending
+        title: 阿瓦隆
+        depends_on: [P3-01]
+        scope: 身份和阵营、发言、组队、任务投票、任务结算及胜负
+        acceptance: 可完成有人类参与及纯 AI 的完整对局，隐藏身份和任务投票规则正确
+
+reference_files:
+  - reference/cedarduet/app/static/game_ui_registry.js
+  - reference/cedarduet/app/games/__init__.py
+  - reference/cedarduet/app/npc_controller.py
+  - reference/cedarduet/app/npc_providers.py
+  - reference/cedarduet/app/framework.py
+  - reference/cedarduet/app/local_gateway.py
+  - reference/ai-draw-guess/server.mjs
+  - reference/ai-draw-guess/lib/providers.mjs
+  - reference/ai-draw-guess/lib/credentials.mjs
+  - reference/ai-draw-guess/lib/game.mjs
+  - reference/ai-draw-guess/lib/relay.mjs
+  - reference/ai-draw-guess/lib/shapes.mjs
+  - reference/ai-draw-guess/public/drawing.mjs
+  - reference/ai-draw-guess/docs/ASSETS.md
+  - reference/ai-draw-guess/docs/API.md
+  - reference/ai-draw-guess/docs/MCP.md
+  - https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent

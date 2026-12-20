@@ -1,0 +1,14 @@
+.local/
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+coverage/
+dist/
+public/models/*
+!public/models/.gitkeep
+public/vendor/live2dcubismcore*
+*.zip
+.DS_Store
+Thumbs.db
