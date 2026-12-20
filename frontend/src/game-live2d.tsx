@@ -82,14 +82,15 @@ function eventSenderId(ev: TimelineEvent): string {
   return '';
 }
 
-function latestSpeechByPlayer(timeline: TimelineEvent[]): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const ev of timeline) {
+function latestSpeechByPlayer(timeline: TimelineEvent[]): Map<string, { text: string; seq: number }> {
+  const map = new Map<string, { text: string; seq: number }>();
+  for (let i = 0; i < timeline.length; i += 1) {
+    const ev = timeline[i];
     const pid = eventSenderId(ev);
     const text = (ev.text || '').trim();
     if (!pid || !text) continue;
     if (ev.event_type === 'message' || ev.event_type === 'move' || ev.event_type === 'resign') {
-      map.set(pid, text);
+      map.set(pid, { text, seq: ev.sequence ?? i + 1 });
     }
   }
   return map;
@@ -125,14 +126,16 @@ function UnifiedLive2DSeat({
   avatarState,
   badge,
   speech,
-  compact,
+  speechSeq,
+  mode,
   paused,
 }: {
   participant: RoomParticipant;
   avatarState: string;
   badge: string;
   speech: string;
-  compact: boolean;
+  speechSeq: number;
+  mode: 'duel-wing' | 'multi-wing' | 'dense-wing' | 'compact-bar';
   paused: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -181,39 +184,51 @@ function UnifiedLive2DSeat({
   }, [paused]);
 
   const active = avatarState === 'thinking';
-  const portraitW = compact ? 76 : 104;
-  const portraitH = compact ? 86 : 114;
+  const isWing = mode !== 'compact-bar';
+  const portraitW =
+    mode === 'duel-wing' ? 196 : mode === 'multi-wing' ? 172 : mode === 'dense-wing' ? 144 : 76;
+  const portraitH =
+    mode === 'duel-wing' ? 226 : mode === 'multi-wing' ? 198 : mode === 'dense-wing' ? 164 : 86;
 
   return (
     <article
-      className={`unified-live2d-seat game-live2d-card${active ? ' is-active' : ''}${compact ? ' is-compact' : ''}`}
+      className={`unified-live2d-seat game-live2d-card mode-${mode}${active ? ' is-active' : ''}${!isWing ? ' is-compact' : ' is-wing'}`}
       data-player-id={participant.player_id}
       data-avatar-state={avatarState}
     >
-      <div className="unified-live2d-avatar" style={{ width: `${portraitW}px`, height: `${portraitH}px` }}>
-        {!fallback ? (
-          <canvas
-            ref={canvasRef}
-            width={portraitW * 2}
-            height={portraitH * 2}
-            style={{ width: `${portraitW}px`, height: `${portraitH}px`, display: 'block' }}
-            aria-label={`${participant.display_name} Live2D 角色`}
-          />
-        ) : live2d.portrait_url ? (
-          <img
-            src={live2d.portrait_url}
-            alt={participant.display_name}
-            style={{ width: `${portraitW}px`, height: `${portraitH}px`, objectFit: 'cover', display: 'block' }}
-          />
-        ) : (
-          <span className="unified-live2d-glyph">✦</span>
-        )}
-      </div>
-      <div className="unified-live2d-body">
+      <div className="unified-live2d-stage-card">
         <div className="unified-live2d-header">
           <strong className="unified-live2d-name">{participant.display_name}</strong>
           <span className={`unified-live2d-badge state-${avatarState}`}>{badge}</span>
         </div>
+        <div
+          className="unified-live2d-avatar"
+          style={{ width: `${portraitW}px`, height: `${portraitH}px` }}
+        >
+          {!fallback ? (
+            <canvas
+              ref={canvasRef}
+              width={portraitW * 2}
+              height={portraitH * 2}
+              style={{ width: `${portraitW}px`, height: `${portraitH}px`, display: 'block' }}
+              aria-label={`${participant.display_name} Live2D 角色`}
+            />
+          ) : live2d.portrait_url ? (
+            <img
+              src={live2d.portrait_url}
+              alt={participant.display_name}
+              style={{ width: `${portraitW}px`, height: `${portraitH}px`, objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <span className="unified-live2d-glyph">✦</span>
+          )}
+        </div>
+      </div>
+
+      <div
+        key={`${participant.player_id}:${speechSeq}`}
+        className={`unified-live2d-bubble${speech ? ' has-speech' : ' is-placeholder'}${isWing ? ' is-wing-bubble' : ''}`}
+      >
         <p className={`unified-live2d-speech${speech ? '' : ' is-placeholder'}`}>
           {speech || (active ? '正在思考下一步棋路…' : '静待你的落子。')}
         </p>
@@ -226,21 +241,128 @@ export function GameLive2DStage() {
   const [room, setRoom] = useState<RoomEventDetail['room']>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [paused, setPaused] = useState(false);
+  const [isWide, setIsWide] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1080px)').matches : true,
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   const [hostEl, setHostEl] = useState<HTMLElement | null>(null);
+  const [leftWingEl, setLeftWingEl] = useState<HTMLElement | null>(null);
+  const [rightWingEl, setRightWingEl] = useState<HTMLElement | null>(null);
+
+  const seenRoomRef = useRef<string>('');
+  const seenChatCountRef = useRef<number>(0);
+  const drawerOpenRef = useRef<boolean>(false);
+  drawerOpenRef.current = drawerOpen;
 
   useEffect(() => {
-    setHostEl(document.getElementById('unifiedLive2DHost'));
+    const syncHosts = () => {
+      setHostEl(document.getElementById('unifiedLive2DHost'));
+      setLeftWingEl(document.getElementById('live2dLeftWing'));
+      setRightWingEl(document.getElementById('live2dRightWing'));
+    };
+    syncHosts();
+
+    const mq = window.matchMedia('(min-width: 1080px)');
+    const onMqChange = (e: MediaQueryListEvent) => setIsWide(e.matches);
+    setIsWide(mq.matches);
+    mq.addEventListener('change', onMqChange);
+
     const onRoomUpdated = (event: Event) => {
       const detail = (event as CustomEvent<RoomEventDetail>).detail;
-      setRoom(detail?.room || null);
-      setTimeline(Array.isArray(detail?.timeline) ? detail.timeline : []);
-      if (!hostEl) {
-        setHostEl(document.getElementById('unifiedLive2DHost'));
+      const nextRoom = detail?.room || null;
+      const nextTimeline = Array.isArray(detail?.timeline) ? detail.timeline : [];
+      setRoom(nextRoom);
+      setTimeline(nextTimeline);
+      syncHosts();
+
+      const chatEvents = nextTimeline.filter(
+        (ev) => (ev.text || '').trim().length > 0 && (ev.event_type === 'message' || ev.event_type === 'move'),
+      ).length;
+      const nextRoomId = nextRoom?.room_id || '';
+      if (!nextRoomId) {
+        seenRoomRef.current = '';
+        seenChatCountRef.current = 0;
+        setUnreadCount(0);
+        setDrawerOpen(false);
+      } else if (seenRoomRef.current !== nextRoomId) {
+        seenRoomRef.current = nextRoomId;
+        seenChatCountRef.current = chatEvents;
+        setUnreadCount(0);
+      } else if (chatEvents > seenChatCountRef.current) {
+        const delta = chatEvents - seenChatCountRef.current;
+        seenChatCountRef.current = chatEvents;
+        if (!drawerOpenRef.current) {
+          setUnreadCount((prev) => prev + delta);
+        }
       }
     };
+
     window.addEventListener('smallgame:room-updated', onRoomUpdated);
-    return () => window.removeEventListener('smallgame:room-updated', onRoomUpdated);
-  }, [hostEl]);
+    return () => {
+      mq.removeEventListener('change', onMqChange);
+      window.removeEventListener('smallgame:room-updated', onRoomUpdated);
+    };
+  }, []);
+
+  // Wire up the collapsible chat drawer DOM controls in GameLayout
+  useEffect(() => {
+    const toggleBtn = document.getElementById('chatDrawerToggle');
+    const closeBtn = document.getElementById('closeChatDrawerButton');
+    const scrim = document.getElementById('chatDrawerScrim');
+    const panel = document.getElementById('chatDrawerPanel');
+    const badge = document.getElementById('chatDrawerUnreadBadge');
+
+    if (panel) {
+      panel.classList.toggle('is-open', drawerOpen);
+      panel.setAttribute('aria-hidden', drawerOpen ? 'false' : 'true');
+    }
+    if (scrim) {
+      scrim.classList.toggle('hidden', !drawerOpen);
+      scrim.setAttribute('aria-hidden', drawerOpen ? 'false' : 'true');
+    }
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
+    }
+    if (badge) {
+      badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+      badge.classList.toggle('hidden', unreadCount <= 0);
+    }
+    if (drawerOpen) {
+      const list = document.getElementById('recentChatMessages');
+      if (list) {
+        requestAnimationFrame(() => {
+          list.scrollTop = list.scrollHeight;
+        });
+      }
+    }
+
+    const onToggle = () => {
+      setDrawerOpen((open) => {
+        const next = !open;
+        if (next) setUnreadCount(0);
+        return next;
+      });
+    };
+    const onClose = () => setDrawerOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && drawerOpenRef.current) {
+        setDrawerOpen(false);
+      }
+    };
+
+    toggleBtn?.addEventListener('click', onToggle);
+    closeBtn?.addEventListener('click', onClose);
+    scrim?.addEventListener('click', onClose);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      toggleBtn?.removeEventListener('click', onToggle);
+      closeBtn?.removeEventListener('click', onClose);
+      scrim?.removeEventListener('click', onClose);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [drawerOpen, unreadCount]);
 
   const seats = useMemo(() => {
     if (!room?.participants) return [];
@@ -250,30 +372,117 @@ export function GameLive2DStage() {
   }, [room]);
 
   const speechMap = useMemo(() => latestSpeechByPlayer(timeline), [timeline]);
-  const active = Boolean(room && seats.length > 0 && hostEl);
+  const hasSeats = Boolean(room && seats.length > 0);
+  const useWings = Boolean(hasSeats && isWide && leftWingEl && rightWingEl);
+  const isDuelWing = useWings && seats.length === 1;
+  const isMultiWing = useWings && seats.length >= 2;
 
   useEffect(() => {
     const stage = document.getElementById('battleStage');
     if (stage) {
-      stage.classList.toggle('has-unified-live2d', active);
+      stage.classList.toggle('has-unified-live2d', hasSeats);
+      stage.classList.toggle('live2d-layout-duel', isDuelWing);
+      stage.classList.toggle('live2d-layout-wings', isMultiWing);
     }
     return () => {
-      stage?.classList.remove('has-unified-live2d');
+      stage?.classList.remove('has-unified-live2d', 'live2d-layout-duel', 'live2d-layout-wings');
     };
-  }, [active]);
+  }, [hasSeats, isDuelWing, isMultiWing]);
 
-  if (!active || !hostEl || !room) return null;
+  if (!hasSeats || !room) return null;
 
-  const compact = seats.length > 1;
+  const pauseButton = (
+    <div className="unified-live2d-controls">
+      <button
+        type="button"
+        className="unified-live2d-toggle"
+        onClick={() => setPaused((v) => !v)}
+        title={paused ? '恢复角色动画' : '暂停角色动画'}
+      >
+        {paused ? '▶ 恢复动作' : '⏸ 暂停动作'}
+      </button>
+    </div>
+  );
+
+  // Desktop widescreen side-wings mode
+  if (useWings && leftWingEl && rightWingEl) {
+    const leftSeats = seats.length === 1 ? [] : seats.filter((_, idx) => idx % 2 === 0);
+    const rightSeats = seats.length === 1 ? seats : seats.filter((_, idx) => idx % 2 === 1);
+    const wingMode: 'duel-wing' | 'multi-wing' | 'dense-wing' =
+      seats.length === 1 ? 'duel-wing' : seats.length === 2 ? 'multi-wing' : 'dense-wing';
+
+    return (
+      <>
+        {leftSeats.length > 0 &&
+          createPortal(
+            <section
+              id="gameLive2DStageLeft"
+              className={`unified-live2d-wing-stack mode-${wingMode}`}
+              aria-label="左侧对局角色与发言"
+            >
+              {leftSeats.map((seat) => {
+                const entry = speechMap.get(seat.player_id);
+                const speech = entry?.text || '';
+                const { state, badge } = resolveAvatarState(seat, room, Boolean(speech));
+                return (
+                  <UnifiedLive2DSeat
+                    key={`${room.room_id}:${seat.player_id}`}
+                    participant={seat}
+                    avatarState={state}
+                    badge={badge}
+                    speech={speech}
+                    speechSeq={entry?.seq ?? 0}
+                    mode={wingMode}
+                    paused={paused}
+                  />
+                );
+              })}
+            </section>,
+            leftWingEl,
+          )}
+        {createPortal(
+          <section
+            id="gameLive2DStage"
+            className={`unified-live2d-wing-stack mode-${wingMode}`}
+            aria-label="右侧对局角色与发言"
+          >
+            {rightSeats.map((seat) => {
+              const entry = speechMap.get(seat.player_id);
+              const speech = entry?.text || '';
+              const { state, badge } = resolveAvatarState(seat, room, Boolean(speech));
+              return (
+                <UnifiedLive2DSeat
+                  key={`${room.room_id}:${seat.player_id}`}
+                  participant={seat}
+                  avatarState={state}
+                  badge={badge}
+                  speech={speech}
+                  speechSeq={entry?.seq ?? 0}
+                  mode={wingMode}
+                  paused={paused}
+                />
+              );
+            })}
+            {pauseButton}
+          </section>,
+          rightWingEl,
+        )}
+      </>
+    );
+  }
+
+  // Narrow / mobile fallback: compact horizontal strip above the board
+  if (!hostEl) return null;
   return createPortal(
     <section
       id="gameLive2DStage"
-      className={`unified-live2d-bar${compact ? ' is-multi' : ' is-duel'}`}
+      className={`unified-live2d-bar${seats.length > 1 ? ' is-multi' : ' is-duel'}`}
       aria-label="对局角色与发言"
     >
       <div className="unified-live2d-seats">
         {seats.map((seat) => {
-          const speech = speechMap.get(seat.player_id) || '';
+          const entry = speechMap.get(seat.player_id);
+          const speech = entry?.text || '';
           const { state, badge } = resolveAvatarState(seat, room, Boolean(speech));
           return (
             <UnifiedLive2DSeat
@@ -282,22 +491,14 @@ export function GameLive2DStage() {
               avatarState={state}
               badge={badge}
               speech={speech}
-              compact={compact}
+              speechSeq={entry?.seq ?? 0}
+              mode="compact-bar"
               paused={paused}
             />
           );
         })}
       </div>
-      <div className="unified-live2d-controls">
-        <button
-          type="button"
-          className="unified-live2d-toggle"
-          onClick={() => setPaused((v) => !v)}
-          title={paused ? '恢复角色动画' : '暂停角色动画'}
-        >
-          {paused ? '▶ 恢复动作' : '⏸ 暂停动作'}
-        </button>
-      </div>
+      {pauseButton}
     </section>,
     hostEl,
   );

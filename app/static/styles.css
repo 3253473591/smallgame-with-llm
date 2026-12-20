@@ -5845,9 +5845,220 @@ h2 { color: var(--purple-darker); font-size: 15px; }
   .gm-tutorial-progress, .mp-tutorial-progress { font-size: 14px; }
 }
 
-/* Unified Inline Live2D Seat + Speech Bar */
+/* ==========================================================================
+   Widescreen Unified Game Stage, Live2D Side-Wings, Speech Bubbles & Chat Drawer
+   ========================================================================== */
 #battleStage.has-unified-live2d #opponentRow { display: none !important; }
+#battleStage.has-unified-live2d .doudizhu-avatar { display: none !important; }
+
+.battle-stage-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.live2d-wing:empty { display: none; }
 .unified-live2d-host:empty { display: none; }
+
+/* Toolbar chat drawer toggle button + unread badge */
+.chat-drawer-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-drawer-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Override legacy narrow desktop 2-column chat rail across all desktop breakpoints */
+@media (min-width: 1024px), (hover: hover) and (pointer: fine) {
+  .duel-main:has(> .game-view:not(.hidden)) {
+    width: min(1360px, calc(100% - 24px));
+  }
+  .game-view > .battle-stage,
+  .game-view > .battle-stage:is([data-game-type="ka_wu_xing"], [data-game-type="mahjong"]) {
+    --desktop-board-max: 640px;
+    --desktop-board-viewport-max: clamp(420px, calc(100vh - 240px), 660px);
+    --desktop-table-max: 960px;
+    --desktop-table-height: clamp(500px, calc(100vh - 270px), 680px);
+    --desktop-compact-table-height: clamp(450px, calc(100vh - 300px), 580px);
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 40px 18px 22px;
+    gap: 14px;
+    overflow: visible;
+  }
+  .game-view .battle-main-column {
+    grid-row: auto;
+    grid-column: auto;
+    min-width: 0;
+  }
+  .battle-stage .board-frame > .board.xiangqi {
+    width: min(580px, 68vh);
+  }
+  .battle-stage .board-frame > .board.jungle {
+    width: min(490px, 62vh);
+  }
+  .battle-stage .board-frame > .board.dots_boxes {
+    width: min(560px, 66vh);
+  }
+  .battle-stage .board-frame > .board.banqi {
+    width: min(460px, 62vh);
+  }
+  .battle-stage .board-frame > .board.junqi {
+    width: min(440px, 56vh);
+  }
+  .battle-stage[data-game-category="dice"] .board-frame > .board,
+  .battle-stage[data-game-category="dice"] .game-controls {
+    width: min(100%, 780px);
+    max-width: 780px;
+  }
+  .game-view .battle-stage .game-chat-area {
+    grid-row: auto;
+    grid-column: 1;
+    width: 100%;
+    max-width: 960px;
+    margin: 4px auto 0;
+    height: auto;
+    contain: none;
+    display: block;
+    align-self: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .duel-main:has(> .game-view:not(.hidden)),
+  .duel-main:has(> .game-view:not(.hidden) > .battle-stage:is([data-game-type="ka_wu_xing"], [data-game-type="mahjong"])) {
+    width: min(1580px, calc(100% - 36px));
+  }
+}
+
+/* Widescreen side-wing layouts for Live2D characters */
+@media (min-width: 1080px) {
+  #battleStage.live2d-layout-duel .battle-stage-shell {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    align-items: start;
+    gap: 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  #battleStage.live2d-layout-duel #live2dLeftWing {
+    display: none;
+  }
+  #battleStage.live2d-layout-wings .battle-stage-shell {
+    grid-template-columns: 224px minmax(0, 1fr) 224px;
+    align-items: start;
+    gap: 18px;
+  }
+}
+
+@media (min-width: 1440px) {
+  #battleStage.live2d-layout-duel .battle-stage-shell {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 28px;
+  }
+  #battleStage.live2d-layout-wings .battle-stage-shell {
+    grid-template-columns: 246px minmax(0, 1fr) 246px;
+    gap: 22px;
+  }
+}
+
+/* Live2D Side-Wing Stacks & Cards */
+.live2d-wing {
+  min-width: 0;
+  position: sticky;
+  top: 16px;
+}
+.unified-live2d-wing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.unified-live2d-seat.is-wing {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  min-width: 0;
+  flex: none;
+}
+.unified-live2d-seat.is-wing .unified-live2d-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: linear-gradient(180deg, #fffafd 0%, #ffffff 100%);
+  border: 2px solid #ecd4df;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(130, 82, 110, 0.09);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.unified-live2d-seat.is-wing.is-active .unified-live2d-stage-card {
+  border-color: #e86b8a;
+  box-shadow: 0 8px 22px rgba(232, 107, 138, 0.22);
+}
+.unified-live2d-seat.is-wing .unified-live2d-header {
+  width: 100%;
+  justify-content: space-between;
+}
+.unified-live2d-seat.is-wing .unified-live2d-avatar {
+  border-radius: 14px;
+  margin: 0 auto;
+}
+
+/* Pointed Speech Bubble beneath Wing Live2D Character */
+@keyframes live2dBubblePop {
+  0% { opacity: 0; transform: translateY(5px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.unified-live2d-bubble.is-wing-bubble {
+  position: relative;
+  background: #ffffff;
+  border: 1.5px solid #e6d3df;
+  border-radius: 16px;
+  padding: 11px 13px;
+  box-shadow: 0 4px 14px rgba(84, 58, 76, 0.08);
+  animation: live2dBubblePop 0.22s ease-out both;
+}
+.unified-live2d-bubble.is-wing-bubble::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 8px 8px 8px;
+  border-style: solid;
+  border-color: transparent transparent #ffffff transparent;
+  filter: drop-shadow(0 -1.5px 0 #e6d3df);
+}
+.unified-live2d-bubble.is-wing-bubble .unified-live2d-speech {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Narrow / Mobile Compact Horizontal Live2D Bar */
 .unified-live2d-bar {
   display: flex;
   align-items: flex-start;
@@ -5863,29 +6074,35 @@ h2 { color: var(--purple-darker); font-size: 15px; }
   flex: 1;
   min-width: 0;
 }
-.unified-live2d-seat {
+.unified-live2d-seat.is-compact {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px 8px 8px;
+  gap: 10px;
+  padding: 8px 10px 8px 8px;
   background: linear-gradient(135deg, #fff9fb 0%, #ffffff 100%);
   border: 2px solid #f3d6e0;
   border-radius: 14px;
   box-shadow: 0 3px 10px rgba(201, 95, 114, 0.08);
-  flex: 1 1 280px;
-  min-width: 240px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  flex: 1 1 240px;
+  min-width: 200px;
 }
-.unified-live2d-seat.is-compact {
-  flex: 1 1 210px;
-  min-width: 190px;
-  padding: 6px 10px 6px 6px;
-  gap: 8px;
+.unified-live2d-seat.is-compact .unified-live2d-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
-.unified-live2d-seat.is-active {
+.unified-live2d-seat.is-compact .unified-live2d-bubble {
+  flex: 1;
+  min-width: 0;
+}
+.unified-live2d-seat.is-compact.is-active {
   border-color: #e86b8a;
   box-shadow: 0 4px 14px rgba(232, 107, 138, 0.22);
 }
+
+/* Shared Live2D Avatar, Header, Badges & Toggle */
 .unified-live2d-avatar {
   flex-shrink: 0;
   border-radius: 10px;
@@ -5895,13 +6112,6 @@ h2 { color: var(--purple-darker); font-size: 15px; }
   display: grid;
   place-items: center;
 }
-.unified-live2d-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-}
 .unified-live2d-header {
   display: flex;
   align-items: center;
@@ -5909,7 +6119,7 @@ h2 { color: var(--purple-darker); font-size: 15px; }
   flex-wrap: wrap;
 }
 .unified-live2d-name {
-  font-size: 15px;
+  font-size: 14px;
   color: #2b2130;
   font-weight: 700;
 }
@@ -5947,13 +6157,15 @@ h2 { color: var(--purple-darker); font-size: 15px; }
 }
 .unified-live2d-speech.is-placeholder {
   color: #8c7b8f;
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.72);
 }
 .unified-live2d-controls {
+  display: flex;
+  justify-content: flex-end;
   flex-shrink: 0;
 }
 .unified-live2d-toggle {
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid #e5cbd5;
   background: #fff;
@@ -5964,4 +6176,117 @@ h2 { color: var(--purple-darker); font-size: 15px; }
 .unified-live2d-toggle:hover {
   border-color: #e86b8a;
   color: #be185d;
+}
+
+/* Compact Bottom Quick-Compose Bar */
+.chat-compose-bar {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(169, 148, 184, 0.35);
+}
+.chat-compose-bar .chat-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Collapsible Right Slide-Out Chat History Drawer */
+.chat-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 24, 42, 0.22);
+  backdrop-filter: blur(1px);
+  z-index: 155;
+}
+.chat-drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(370px, 92vw);
+  background: rgba(255, 253, 255, 0.98);
+  border-left: 2px solid var(--purple);
+  box-shadow: -10px 0 32px rgba(45, 32, 58, 0.18);
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(104%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.chat-drawer-panel.is-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.chat-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(176, 155, 194, 0.45);
+  background: #faf6fc;
+}
+.chat-drawer-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.chat-drawer-title-group strong {
+  font-size: 15px;
+  color: var(--purple-darker);
+}
+.chat-drawer-title-group small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.chat-drawer-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--purple-light);
+  background: #fff;
+  color: var(--purple-darker);
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.chat-drawer-close:hover {
+  background: #f5eef9;
+}
+.chat-drawer-panel .recent-chat-feed {
+  display: grid !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  padding: 12px 14px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+.chat-drawer-panel .recent-chat-heading {
+  display: none;
+}
+.chat-drawer-panel .recent-chat-messages {
+  gap: 8px;
+  padding-right: 4px;
+}
+.chat-drawer-panel .recent-chat-messages:empty::after {
+  content: "暂无对局消息，发一句话或在落子后查看 AI 发言。";
+  display: block;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-drawer-panel .recent-chat-message {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
 }

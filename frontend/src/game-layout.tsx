@@ -209,6 +209,11 @@ export function GameLayout() {
                   <h1 id="gameTitle">双弈</h1>
                 </div>
                 <div className="game-toolbar-actions" aria-label="对局操作">
+                  <button id="chatDrawerToggle" className="pixel-btn secondary compact chat-drawer-toggle" type="button"
+                          aria-expanded="false" aria-controls="chatDrawerPanel">
+                    <span>💬 消息记录</span>
+                    <span id="chatDrawerUnreadBadge" className="chat-drawer-unread hidden" aria-label="未读消息数">0</span>
+                  </button>
                   <button id="refreshButton" className="pixel-btn secondary compact" type="button" aria-label="刷新局面">刷新</button>
                   <button id="rulesButton" className="pixel-btn secondary compact" type="button"
                           aria-expanded="false" aria-controls="rulesDrawer">规则</button>
@@ -271,8 +276,10 @@ export function GameLayout() {
             </section>
     
             <section className="battle-stage pixel-card" id="battleStage">
-              <div className="battle-main-column">
-                <div id="unifiedLive2DHost" className="unified-live2d-host"></div>
+              <div className="battle-stage-shell">
+                <aside id="live2dLeftWing" className="live2d-wing live2d-wing-left" aria-label="左侧对局角色"></aside>
+                <div className="battle-main-column">
+                  <div id="unifiedLive2DHost" className="unified-live2d-host"></div>
                 <div id="opponentRow" className="player-row opponent-row">
                   <div className="player-identity">
                     <span id="aiAvatar" className="player-avatar ai-avatar" aria-hidden="true">🤖</span>
@@ -332,19 +339,33 @@ export function GameLayout() {
                   <span className="tag pink">我的信息 · PRIVATE</span>
                   <div id="privateStateContent"></div>
                 </section>
+                </div>
+                <aside id="live2dRightWing" className="live2d-wing live2d-wing-right" aria-label="右侧对局角色"></aside>
               </div>
     
               <section id="gameChatArea" className="game-chat-area" aria-label="对局聊天">
-                <div id="recentChatFeed" className="recent-chat-feed hidden" aria-label="最近发言">
-                  <div className="recent-chat-heading" aria-hidden="true">最近发言</div>
-                  <ol id="recentChatMessages" className="recent-chat-messages" aria-live="polite"></ol>
-                </div>
-                <p className="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。</p>
-                <div className="chat-compose game-compose">
-                  <div id="mentionOptions" className="mention-options hidden" role="listbox" aria-label="房间成员"></div>
-                  <input id="chatInput" maxLength={500} type="text" placeholder="说点什么…" aria-label="消息内容"
-                         role="combobox" aria-autocomplete="list" aria-controls="mentionOptions" aria-expanded="false" autoComplete="off" />
-                  <button id="sendMessageButton" className="pixel-btn secondary" type="button">发送</button>
+                <div id="chatDrawerScrim" className="chat-drawer-scrim hidden" aria-hidden="true"></div>
+                <aside id="chatDrawerPanel" className="chat-drawer-panel" role="dialog" aria-label="对局消息记录" aria-hidden="true">
+                  <div className="chat-drawer-head">
+                    <div className="chat-drawer-title-group">
+                      <strong>💬 对局消息记录</strong>
+                      <small>气泡保留最新一句，完整发言随时回看</small>
+                    </div>
+                    <button id="closeChatDrawerButton" className="chat-drawer-close" type="button" aria-label="关闭消息记录">×</button>
+                  </div>
+                  <div id="recentChatFeed" className="recent-chat-feed hidden" aria-label="最近发言">
+                    <div className="recent-chat-heading" aria-hidden="true">最近发言</div>
+                    <ol id="recentChatMessages" className="recent-chat-messages" aria-live="polite"></ol>
+                  </div>
+                </aside>
+                <div className="chat-compose-bar">
+                  <p className="chat-hint">输入 @ 可选择房间成员；@小机会提醒它。历史发言在右上角「💬 消息记录」。</p>
+                  <div className="chat-compose game-compose">
+                    <div id="mentionOptions" className="mention-options hidden" role="listbox" aria-label="房间成员"></div>
+                    <input id="chatInput" maxLength={500} type="text" placeholder="说点什么，或 @角色名 互动…" aria-label="消息内容"
+                           role="combobox" aria-autocomplete="list" aria-controls="mentionOptions" aria-expanded="false" autoComplete="off" />
+                    <button id="sendMessageButton" className="pixel-btn secondary" type="button">发送</button>
+                  </div>
                 </div>
               </section>
             </section>
