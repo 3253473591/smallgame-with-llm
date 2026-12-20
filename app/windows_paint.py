@@ -179,6 +179,24 @@ def close_paint_session(session_id: str) -> dict[str, Any]:
     return {"ok": True, "session_id": session_id, "deleted": deleted, "in_use": in_use}
 
 
+@router.get("/capabilities")
+async def api_paint_capabilities():
+    exe = find_mspaint_executable()
+    is_modern_packaged = bool(exe and "WindowsApps" in exe)
+    return {
+        "ok": True,
+        "paint_available": bool(exe),
+        "is_modern_packaged_paint": is_modern_packaged,
+        "native_embed_supported": False,
+        "recommended_mode": "external_sync",
+        "reason": (
+            "Windows 11 MSIX 打包版画图（WinUI 3 / XAML Islands）不支持稳定的跨进程 SetParent 窗口嵌入，已启用外部编辑与自动文件同步模式。"
+            if is_modern_packaged
+            else "已启用稳定的外部编辑与图像同步模式。"
+        ),
+    }
+
+
 @router.post("/session")
 async def api_create_paint_session(body: PaintSessionCreateBody | None = None):
     req = body or PaintSessionCreateBody()

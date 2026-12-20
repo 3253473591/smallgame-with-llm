@@ -282,6 +282,8 @@ phases:
     tasks:
       - id: P2-01
         status: complete
+        commit: 60760fd
+        publish_status: pushed
         title: Windows 画图外部编辑及同步
         depends_on: [P1-03]
         scope: 安全创建临时画作、打开系统 Paint、同步已保存或粘贴图像、对局提交及回放
@@ -292,13 +294,17 @@ phases:
           - 前端 frontend/src/draw-layout.tsx 与 draw_guess/public/app.mjs 新增「Windows 画图」「同步画图」按钮与 Ctrl+V 剪贴板粘贴自动回传，Vite + TypeScript 构建通过
           - Windows 11 实机测试 tests.test_windows_paint 2/2 通过（实机拉起 Microsoft.Paint 11.2609 并打开临时 PNG、验证修改保存增量回传、非法路径/非 PNG 拒绝与清理）；draw_guess/tests/studio-protocol-v2.test.mjs 4/4 通过
       - id: P2-02
-        status: pending
+        status: complete
         title: Windows 画图原生窗口嵌入实验
         depends_on: [P2-01]
         scope: 验证本机 Paint 与原生桌面宿主的窗口嵌入、焦点、缩放、DPI 及生命周期
         acceptance:
           - 如实机验证稳定，提供可切换的原生嵌入模式
           - 如嵌入受系统版本限制，保留可用的外部编辑与图像同步流程
+        verification:
+          - 新增实验脚本 scripts/experiment_paint_embed.py，在 Windows 11 (10.0.26300) + Microsoft.Paint 11.2609.441.0 (MSIX / WinUI 3) 实机执行 Win32 SetParent / DPI / 缩放嵌入实验
+          - 实机验证确认 Windows 11 MSIX 版画图受 AppModel 激活与 XAML Islands 合成树限制不支持稳定的跨进程 SetParent 嵌入（set_parent_ok=false），实验记录归档至 docs/WINDOWS_PAINT_EMBED_EXPERIMENT.md
+          - 按验收准则保留并默认启用稳定的外部编辑与自动图像同步流程，新增 /api/paint/capabilities 接口暴露本机画图能力与推荐模式，并清理 P2-01 测试遗留临时目录
 
   P3:
     goal: 新增文字与社交推理游戏
