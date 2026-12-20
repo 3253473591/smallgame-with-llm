@@ -1,9 +1,12 @@
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, move_coordinates
 
 
 class Gomoku(GamePlugin):
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     game_type = "gomoku"
     display_name = "五子棋"
@@ -60,3 +63,118 @@ class Gomoku(GamePlugin):
         if all(cell is not None for row in board for cell in row):
             return "draw"
         return None
+
+    def npc_legal_actions(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        del actor, participants
+        board = state["board"]
+        occupied = [
+            (r, c) for r in range(15) for c in range(15) if board[r][c] is not None
+        ]
+        if not occupied:
+            return [{"row": 7, "col": 7}]
+        candidates: set[tuple[int, int]] = set()
+        for r, c in occupied:
+            for dr in range(-2, 3):
+                for dc in range(-2, 3):
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < 15 and 0 <= nc < 15 and board[nr][nc] is None:
+                        candidates.add((nr, nc))
+        if not candidates:
+            return [
+                {"row": r, "col": c}
+                for r in range(15)
+                for c in range(15)
+                if board[r][c] is None
+            ]
+        return [
+            {"row": r, "col": c}
+            for r, c in sorted(candidates, key=lambda p: (abs(p[0] - 7) + abs(p[1] - 7), p[0], p[1]))
+        ]
+
+    @staticmethod
+    def _line_score(board: list[list[str | None]], r: int, c: int, mark: str) -> float:
+        total = 0.0
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            count = 1
+            open_ends = 0
+            for sign in (1, -1):
+                step = 1
+                while True:
+                    nr, nc = r + sign * step * dr, c + sign * step * dc
+                    if not (0 <= nr < 15 and 0 <= nc < 15):
+                        break
+                    cell = board[nr][nc]
+                    if cell == mark:
+                        count += 1
+                        step += 1
+                    elif cell is None:
+                        open_ends += 1
+                        break
+                    else:
+                        break
+            if count >= 5:
+                total += 100000.0
+            elif count == 4:
+                total += 12000.0 if open_ends == 2 else (2400.0 if open_ends == 1 else 0.0)
+            elif count == 3:
+                total += 1600.0 if open_ends == 2 else (180.0 if open_ends == 1 else 0.0)
+            elif count == 2:
+                total += 120.0 if open_ends == 2 else (20.0 if open_ends == 1 else 0.0)
+            elif open_ends == 2:
+                total += 5.0
+        return total
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        my_mark = actor["token"]
+        opp_mark = "O" if my_mark == "X" else "X"
+        spec = get_difficulty_spec(difficulty)
+        board = [row[:] for row in state["board"]]
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for action in legal:
+            r, c = action["row"], action["col"]
+            board[r][c] = my_mark
+            attack = self._line_score(board, r, c, my_mark)
+            board[r][c] = opp_mark
+            defense = self._line_score(board, r, c, opp_mark)
+            board[r][c] = None
+            center = 14.0 - (abs(r - 7) + abs(c - 7))
+            score = attack * 1.05 + defense * 0.95 + center * 0.5
+            scored.append((score, action))
+        if spec.id == "extreme" and len(scored) > 1:
+            # One extra lookahead ply on top candidates to avoid walking into forced fours.
+            top_candidates = sorted(scored, key=lambda item: item[0], reverse=True)[:8]
+            refined: list[tuple[float, dict[str, Any]]] = []
+            for base_score, action in top_candidates:
+                if base_score >= 90000.0:
+                    refined.append((base_score, action))
+                    continue
+                r, c = action["row"], action["col"]
+                board[r][c] = my_mark
+                opp_best = 0.0
+                for other_score, other in top_candidates:
+                    if other == action:
+                        continue
+                    orow, ocol = other["row"], other["col"]
+                    board[orow][ocol] = opp_mark
+                    opp_threat = self._line_score(board, orow, ocol, opp_mark)
+                    board[orow][ocol] = None
+                    if opp_threat > opp_best:
+                        opp_best = opp_threat
+                board[r][c] = None
+                refined.append((base_score - opp_best * 0.45, action))
+            return pick_scored_action(refined, spec.id)
+        return pick_scored_action(scored, spec.id)

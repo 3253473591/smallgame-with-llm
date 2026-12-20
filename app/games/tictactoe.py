@@ -1,9 +1,12 @@
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, move_coordinates
 
 
 class TicTacToe(GamePlugin):
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     game_type = "tictactoe"
     display_name = "井字棋"
@@ -51,3 +54,86 @@ class TicTacToe(GamePlugin):
         if all(cell is not None for row in board for cell in row):
             return "draw"
         return None
+
+    def npc_legal_actions(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        del actor, participants
+        board = state["board"]
+        return [
+            {"row": r, "col": c}
+            for r in range(3)
+            for c in range(3)
+            if board[r][c] is None
+        ]
+
+    @staticmethod
+    def _minimax(
+        board: list[list[str | None]],
+        turn: str,
+        my_mark: str,
+        opp_mark: str,
+        depth: int,
+        max_depth: int,
+    ) -> float:
+        lines = list(board)
+        lines.extend([[board[r][c] for r in range(3)] for c in range(3)])
+        lines.append([board[i][i] for i in range(3)])
+        lines.append([board[i][2 - i] for i in range(3)])
+        for line in lines:
+            if line[0] is not None and line.count(line[0]) == 3:
+                return (10.0 - depth) if line[0] == my_mark else (depth - 10.0)
+        empties = [(r, c) for r in range(3) for c in range(3) if board[r][c] is None]
+        if not empties or depth >= max_depth:
+            return 0.0
+        if turn == my_mark:
+            best = -100.0
+            for r, c in empties:
+                board[r][c] = turn
+                score = TicTacToe._minimax(board, opp_mark, my_mark, opp_mark, depth + 1, max_depth)
+                board[r][c] = None
+                if score > best:
+                    best = score
+            return best
+        best = 100.0
+        for r, c in empties:
+            board[r][c] = turn
+            score = TicTacToe._minimax(board, my_mark, my_mark, opp_mark, depth + 1, max_depth)
+            board[r][c] = None
+            if score < best:
+                best = score
+        return best
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        my_mark = actor["token"]
+        opp_mark = "O" if my_mark == "X" else "X"
+        spec = get_difficulty_spec(difficulty)
+        max_depth = {
+            "casual": 1,
+            "advanced": 3,
+            "expert": 7,
+            "extreme": 9,
+        }[spec.id]
+        board = [row[:] for row in state["board"]]
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for action in legal:
+            r, c = action["row"], action["col"]
+            board[r][c] = my_mark
+            score = self._minimax(board, opp_mark, my_mark, opp_mark, 1, max_depth)
+            board[r][c] = None
+            # Prefer center and corners on equal minimax values.
+            pos_bonus = 0.2 if (r, c) == (1, 1) else (0.1 if (r, c) in {(0, 0), (0, 2), (2, 0), (2, 2)} else 0.0)
+            scored.append((score + pos_bonus, action))
+        return pick_scored_action(scored, spec.id)

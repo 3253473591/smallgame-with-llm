@@ -1,5 +1,6 @@
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, MoveResult
 from .xiangqi_engine import XiangqiEngineError, engine_apply, engine_state
 
@@ -9,7 +10,8 @@ class Xiangqi(GamePlugin):
     max_players = 2
     allowed_player_counts = (2,)
     recommended_players = 2
-    supports_npcs = False
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     mcp_immediate_public_events = True
     game_type = "xiangqi"
@@ -98,8 +100,8 @@ class Xiangqi(GamePlugin):
 
     def initialize(self, participants: list[dict[str, Any]]) -> dict[str, Any]:
         kinds = [item.get("participant_kind") for item in participants]
-        if len(kinds) != 2 or any(kind not in {"human", "bound_machine"} for kind in kinds):
-            raise ValueError("象棋固定需要 2 名真实参与者")
+        if len(kinds) != 2 or any(kind not in {"human", "bound_machine", "system_npc"} for kind in kinds):
+            raise ValueError("象棋固定需要 2 名参与者")
         return self.initial_state()
 
     def mcp_snapshot_state(
@@ -238,3 +240,89 @@ class Xiangqi(GamePlugin):
         start = f"{chr(ord('A') + from_col)}{from_row + 1}"
         end = f"{chr(ord('A') + to_col)}{to_row + 1}"
         return f"{name} {start}→{end}"
+
+    _PIECE_VALUES = {
+        "k": 10000.0,
+        "r": 900.0,
+        "c": 450.0,
+        "n": 400.0,
+        "a": 200.0,
+        "b": 200.0,
+        "p": 100.0,
+    }
+
+    def npc_legal_actions(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        del actor, participants
+        return self._mcp_legal_moves(state)
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        spec = get_difficulty_spec(difficulty)
+        board = state["board"]
+        turn_color = state["turn_color"]
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for move in legal:
+            fr, fc, tr, tc = move["from_row"], move["from_col"], move["to_row"], move["to_col"]
+            origin = board[fr][fc] or ""
+            target = board[tr][tc]
+            piece_type = origin.split(":", 1)[1] if ":" in origin else "p"
+            score = 0.0
+            if target is not None and ":" in target:
+                cap_type = target.split(":", 1)[1]
+                score += self._PIECE_VALUES.get(cap_type, 100.0) * 1.2
+            # Reward advancing pieces and central control.
+            if turn_color == "r":
+                advance = fr - tr
+                crossed = tr <= 4
+            else:
+                advance = tr - fr
+                crossed = tr >= 5
+            if piece_type in {"r", "n", "c", "p"}:
+                score += advance * (18.0 if piece_type == "p" else 8.0)
+                if piece_type == "p" and crossed:
+                    score += 45.0
+                score += (4 - abs(4 - tc)) * 4.0
+            scored.append((score, move))
+        if spec.id in {"expert", "extreme"} and state.get("fen"):
+            top_moves = sorted(scored, key=lambda item: item[0], reverse=True)[:10]
+            refined: list[tuple[float, dict[str, Any]]] = []
+            for base_score, move in top_moves:
+                try:
+                    nxt = engine_apply(state["fen"], self._iccs(move))
+                except XiangqiEngineError:
+                    refined.append((base_score, move))
+                    continue
+                bonus = 0.0
+                if nxt.get("in_checkmate") or nxt.get("in_stalemate"):
+                    bonus += 50000.0
+                elif nxt.get("in_check"):
+                    bonus += 90.0
+                # Penalize hanging our moved piece to an opponent recapture.
+                nxt_board = nxt.get("board") or []
+                tr, tc = move["to_row"], move["to_col"]
+                moved_piece = nxt_board[tr][tc] if 0 <= tr < len(nxt_board) else None
+                moved_val = (
+                    self._PIECE_VALUES.get(moved_piece.split(":", 1)[1], 100.0)
+                    if isinstance(moved_piece, str) and ":" in moved_piece
+                    else 0.0
+                )
+                for om in nxt.get("legal_moves", []):
+                    if om["to_row"] == tr and om["to_col"] == tc:
+                        bonus -= moved_val * 0.85
+                        break
+                refined.append((base_score + bonus, move))
+            return pick_scored_action(refined, spec.id)
+        return pick_scored_action(scored, spec.id)

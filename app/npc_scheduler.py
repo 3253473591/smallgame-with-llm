@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from .framework import DuelError, _room_id, get_room
 from .desktop_demo import is_desktop_demo
+from .difficulty import get_match_mode_spec
 from .npc_controller import NpcTurnResult, run_current_npc_turn
 from .npc_limits import MAX_NPC_ACTIONS_PER_TURN, npc_budget_exhausted
 from .npc_runtime import (
@@ -48,6 +49,11 @@ def npc_visible_action_pacing(
     game_type = room.get("game_type")
     if game_type in NPC_VISIBLE_ACTION_DELAY_EXEMPT_GAME_TYPES:
         return NpcVisibleActionPacing("none", 0.0, 0.0)
+    if room.get("match_mode") == "ai_vs_ai":
+        ai_delay = min(
+            default_seconds, get_match_mode_spec("ai_vs_ai").pacing_delay_seconds
+        )
+        return NpcVisibleActionPacing("npc_scheduler", ai_delay, ai_delay)
     game_delay = NPC_GAME_MANAGED_VISIBLE_ACTION_DELAYS_SECONDS.get(game_type)
     if game_delay is not None:
         return NpcVisibleActionPacing("game_renderer", game_delay, 0.0)

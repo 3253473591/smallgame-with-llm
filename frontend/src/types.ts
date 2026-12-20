@@ -15,9 +15,29 @@ export interface Game {
   play_url: string;
 }
 
+export interface DifficultyLevel {
+  id: 'casual' | 'advanced' | 'expert' | 'extreme';
+  label: string;
+  behavior: string;
+}
+
+export interface MatchModeConfig {
+  id: 'human_ai' | 'ai_vs_ai';
+  label: string;
+  enabled: DifficultyLevel['id'][];
+  disabled: DifficultyLevel['id'][];
+  default: DifficultyLevel['id'];
+}
+
+export interface DifficultyCatalog {
+  levels: DifficultyLevel[];
+  modes: Record<'human_ai' | 'ai_vs_ai', MatchModeConfig>;
+}
+
 export interface Catalog {
   categories: GameCategory[];
   games: Game[];
+  difficulty?: DifficultyCatalog;
 }
 
 export interface Participant {
@@ -30,6 +50,10 @@ export interface RoomSummary {
   room_id: string;
   game_type: string;
   status: string;
+  match_mode?: 'human_ai' | 'ai_vs_ai';
+  match_mode_label?: string;
+  difficulty?: 'casual' | 'advanced' | 'expert' | 'extreme';
+  difficulty_label?: string;
   participants: Participant[];
 }
 

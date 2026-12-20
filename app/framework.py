@@ -7,6 +7,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from .database import connect, decode_room, write_transaction
+from .difficulty import (
+    get_difficulty_spec,
+    get_match_mode_spec,
+    normalize_match_mode_and_difficulty,
+)
 from . import liars_dice_setup
 from .desktop_demo import is_desktop_demo, is_kwx_review_demo, desktop_demo_sql
 from .games import get_game, stake_presentation
@@ -104,6 +109,12 @@ def _decorate(room: dict) -> dict:
     result["rules_text"] = _room_rules_text(game.room_rules(room["board_state"]) if game.game_type in {"liars_dice", "ka_wu_xing"} else game.rules_text)
     result["move_format"] = game.move_format
     result["game_name"] = game.display_name
+    match_mode_spec = get_match_mode_spec(room.get("match_mode"))
+    difficulty_spec = get_difficulty_spec(room.get("difficulty"))
+    result["match_mode"] = match_mode_spec.id
+    result["match_mode_label"] = match_mode_spec.label
+    result["difficulty"] = difficulty_spec.id
+    result["difficulty_label"] = difficulty_spec.label
     if game.game_type == "ka_wu_xing":
         result["game_options"] = game.normalize_options(game.saved_options(room["board_state"]))
     if game.game_type == "liars_dice":
@@ -837,27 +848,36 @@ def list_human_rooms(
     """Return owned rooms, or read-only rooms of trusted bound AI seats."""
     human_player_id = _player_id(human_player_id)
     ai_names = ai_names or {}
-    if spectating and not ai_names:
-        return []
     # Spectator discovery must not expire invitations, settle chips or delete
     # records. EXISTS deduplicates rooms shared by several household machines.
     membership = """
-        JOIN room_participants AS human ON human.room_id = r.room_id
-        AND human.role = 'human' AND human.participant_kind = 'human'
-        AND human.player_id = ? AND human.join_status <> 'left'
+        WHERE (
+            EXISTS (
+                SELECT 1 FROM room_participants AS human
+                WHERE human.room_id = r.room_id
+                  AND human.role = 'human'
+                  AND human.participant_kind = 'human'
+                  AND human.player_id = ?
+                  AND human.join_status <> 'left'
+            )
+            OR (r.match_mode = 'ai_vs_ai' AND r.initiator_player_id = ?)
+        )
     """
-    parameters = [human_player_id]
+    parameters = [human_player_id, human_player_id]
     if spectating:
         membership = """
             WHERE NOT EXISTS (SELECT 1 FROM room_participants h
                 WHERE h.room_id = r.room_id AND h.player_id = ?)
-            AND EXISTS (SELECT 1 FROM room_participants a
-                WHERE a.room_id = r.room_id AND a.role = 'ai'
-                AND a.participant_kind = 'bound_machine'
-                AND a.join_status <> 'left'
-                AND a.player_id IN (SELECT value FROM json_each(?)))
+            AND (
+                (r.match_mode = 'ai_vs_ai' AND r.initiator_player_id = ?)
+                OR EXISTS (SELECT 1 FROM room_participants a
+                    WHERE a.room_id = r.room_id AND a.role = 'ai'
+                    AND a.participant_kind = 'bound_machine'
+                    AND a.join_status <> 'left'
+                    AND a.player_id IN (SELECT value FROM json_each(?)))
+            )
         """
-        parameters.append(json.dumps(list(ai_names)))
+        parameters = [human_player_id, human_player_id, json.dumps(list(ai_names))]
     with (closing(connect()) if spectating else write_transaction()) as conn:
         if spectating:
             conn.execute("BEGIN")
@@ -865,7 +885,7 @@ def list_human_rooms(
             _maintain_rooms(conn)
         rows = conn.execute(
             f"""
-            SELECT r.room_id, r.game_type, r.mode, r.turn, r.revision,
+            SELECT r.room_id, r.game_type, r.mode, r.match_mode, r.difficulty, r.turn, r.revision,
                    r.status, r.winner, r.created_at, r.updated_at,
                    r.last_move_at, r.preserved, r.terminal_at,
                    r.stake, r.initiator_player_id, r.current_player_id,
@@ -947,8 +967,14 @@ def list_human_rooms(
             item["ai_player_id"] = ai_ids[0] if ai_ids else None
             result.append(item)
     for item in result:
-        if spectating:
+        if spectating or item.get("match_mode") == "ai_vs_ai":
             item["spectating"] = True
+        match_mode_spec = get_match_mode_spec(item.get("match_mode"))
+        difficulty_spec = get_difficulty_spec(item.get("difficulty"))
+        item["match_mode"] = match_mode_spec.id
+        item["match_mode_label"] = match_mode_spec.label
+        item["difficulty"] = difficulty_spec.id
+        item["difficulty_label"] = difficulty_spec.label
         ai_player_id = item.get("ai_player_id")
         base_ai_id = ai_player_id.split(":", 1)[0] if ai_player_id else None
         item["ai_name"] = (
@@ -1822,6 +1848,7 @@ def _normalize_ordered_participants(
     opponent_id: str | None,
     ordered_participants: list[dict] | None,
     participant_names: dict[str, str],
+    allow_spectator_initiator: bool = False,
 ) -> list[dict]:
     if role not in {"human", "ai"}:
         raise DuelError("role 必须是 human 或 ai")
@@ -1881,7 +1908,7 @@ def _normalize_ordered_participants(
                 "active": bool(raw.get("active", True)),
             }
         )
-    if player_id not in seen:
+    if not allow_spectator_initiator and player_id not in seen:
         raise DuelError("发起者必须包含在 participants 中")
     if not participants:
         raise DuelError("房间至少需要一名参与者")
@@ -1981,6 +2008,8 @@ def create_room(
     rematch_of_room_id: str | None = None,
     game_options: dict | None = None,
     target_player_count: int | None = None,
+    match_mode: str | None = None,
+    difficulty: str | None = None,
 ) -> dict:
     try:
         game = get_game(game_type)
@@ -1988,6 +2017,12 @@ def create_room(
         raise DuelError(str(exc)) from exc
     if mode not in {"human_first", "ai_first"}:
         raise DuelError("mode 必须是 human_first 或 ai_first")
+    try:
+        resolved_match_mode, resolved_difficulty = normalize_match_mode_and_difficulty(
+            match_mode, difficulty
+        )
+    except ValueError as exc:
+        raise DuelError(str(exc), 400) from exc
     player_id = _player_id(player_id)
     opponent_id = _player_id(opponent_id) if opponent_id is not None else None
     stake = _stake(stake)
@@ -1999,6 +2034,7 @@ def create_room(
         opponent_id=opponent_id,
         ordered_participants=ordered_participants,
         participant_names=participant_names,
+        allow_spectator_initiator=(resolved_match_mode == "ai_vs_ai" and role == "human"),
     )
     team_setup = game_type == "liars_dice" and liars_dice_setup.manual_teams(game_options)
     rematch_roster = [p["player_id"] for p in participants]
@@ -2042,14 +2078,18 @@ def create_room(
     npc_count = sum(
         item["participant_kind"] == "system_npc" for item in participants
     )
-    if npc_count > MAX_NPCS_PER_ROOM:
-        raise DuelError(f"每局最多补入 {MAX_NPCS_PER_ROOM} 名 NPC")
+    max_npcs = ABSOLUTE_MAX_PLAYERS if resolved_match_mode == "ai_vs_ai" else MAX_NPCS_PER_ROOM
+    if npc_count > max_npcs:
+        raise DuelError(f"每局最多补入 {max_npcs} 名 NPC")
     if npc_count and not game.supports_npcs:
         raise DuelError(f"{game.display_name}未启用 NPC 补位")
     if enforce_trusted_pair:
         kinds = {item["participant_kind"] for item in participants}
-        if "human" not in kinds or "bound_machine" not in kinds:
-            raise DuelError("生产对局至少需要 1 个人类和 1 只真实绑定小机")
+        if resolved_match_mode == "ai_vs_ai":
+            if "human" in kinds or not kinds:
+                raise DuelError("AI 对弈房间只能包含 AI 席位")
+        elif "human" not in kinds or ("bound_machine" not in kinds and "system_npc" not in kinds):
+            raise DuelError("生产对局至少需要 1 个人类和 1 个 AI 对手")
     if stake > 0:
         if not game.supports_stakes:
             raise DuelError(f"{game.display_name}尚未定义筹码结算规则")
@@ -2180,19 +2220,21 @@ def create_room(
         conn.execute(
             """
             INSERT INTO rooms (
-                room_id, game_type, mode, board_state, turn, current_player_id,
+                room_id, game_type, mode, match_mode, difficulty, board_state, turn, current_player_id,
                 revision, status, winner, winner_player_id, result_json,
                 stake, initiator_player_id,
                 confirmation_required, confirmation_expires_at,
                 preserved, terminal_at,
                 terminal_reason, rematch_of_room_id, rematch_root_room_id,
                 created_at, updated_at, last_move_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL, NULL, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL, NULL, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?, ?, ?)
             """,
             (
                 room_id,
                 game_type,
                 mode,
+                resolved_match_mode,
+                resolved_difficulty,
                 json.dumps(state, ensure_ascii=False, separators=(",", ":")),
                 first_turn,
                 first_player_id,
@@ -2715,25 +2757,46 @@ def _assert_opponent(room: dict, role: Role, opponent_id: str | None) -> None:
         return
     opponent_id = _player_id(opponent_id)
     other: Role = "ai" if role == "human" else "human"
-    other_players = {
-        participant["player_id"]
+    other_participants = [
+        participant
         for participant in room["participants"]
         if participant["role"] == other
-    }
+    ]
+    if other == "ai" and other_participants and all(
+        participant.get("participant_kind") == "system_npc"
+        for participant in other_participants
+    ):
+        return
+    other_players = {participant["player_id"] for participant in other_participants}
     if other_players and opponent_id not in other_players:
         raise DuelError("房间不属于当前绑定的人机对", 403)
 
 
 def room_spectator_choices(
-    room: dict, ai_names: dict[str, str], perspective: str | None = None
+    room: dict,
+    ai_names: dict[str, str],
+    perspective: str | None = None,
+    *,
+    human_player_id: str | None = None,
 ) -> list[dict]:
-    """Resolve eligible seats using only the trusted proxy's expanded bindings."""
-    choices = [
-        {"id": p["player_id"], "name": ai_names[p["player_id"]]}
-        for p in room["participants"]
-        if p["player_id"] in ai_names and p["role"] == "ai"
-        and p["participant_kind"] == "bound_machine" and p["join_status"] != "left"
-    ]
+    """Resolve eligible seats using trusted bindings or local AI-vs-AI ownership."""
+    if (
+        room.get("match_mode") == "ai_vs_ai"
+        and human_player_id is not None
+        and room.get("initiator_player_id") == human_player_id
+    ):
+        choices = [
+            {"id": p["player_id"], "name": p.get("display_name") or p["player_id"]}
+            for p in room["participants"]
+            if p["role"] == "ai" and p["join_status"] != "left"
+        ]
+    else:
+        choices = [
+            {"id": p["player_id"], "name": ai_names[p["player_id"]]}
+            for p in room["participants"]
+            if p["player_id"] in ai_names and p["role"] == "ai"
+            and p["participant_kind"] == "bound_machine" and p["join_status"] != "left"
+        ]
     if not choices or (perspective is not None and perspective not in {p["id"] for p in choices}):
         raise DuelError("当前绑定不允许围观该房间或小机视角", 403)
     return choices
@@ -2760,7 +2823,9 @@ def set_room_preserved(
             if participant["join_status"] == "left":
                 raise DuelError("当前参与者已经离开房间", 403)
         else:
-            room_spectator_choices(room, spectator_ai_names or {}, perspective)
+            room_spectator_choices(
+                room, spectator_ai_names or {}, perspective, human_player_id=human_player_id
+            )
             # A spectator cannot use retention to archive a still-playing room.
             if room["status"] not in {"finished", "archived"}:
                 raise DuelError("只有已结束或已归档的对局可以设置保留", 409)
@@ -2811,7 +2876,9 @@ def delete_terminal_room(
             if participant["join_status"] == "left":
                 raise DuelError("已离开该房间，不能删除对局", 403)
         else:
-            room_spectator_choices(room, spectator_ai_names or {})
+            room_spectator_choices(
+                room, spectator_ai_names or {}, human_player_id=human_player_id
+            )
         # Check the stored state under the writer lock. Maintenance must not
         # turn a stale active room into a terminal room eligible for deletion.
         if room["status"] not in {"finished", "archived"}:
@@ -3151,9 +3218,8 @@ def play_move(
         ]
         if game_result is None and remaining and all(
             item.get("participant_kind") == "system_npc" for item in remaining
-        ) and not (
-            room['game_type'] == 'liars_dice' and state.get('mode') == 'party'
-            and all(p.get('participant_kind') == 'system_npc' for p in room['participants'])
+        ) and room.get("match_mode") != "ai_vs_ai" and not all(
+            p.get("participant_kind") == "system_npc" for p in room["participants"]
         ):
             # Natural elimination must stop unattended NPC-only remainders just
             # like leave/resign. Preserve any authoritative game result above.
@@ -3410,7 +3476,9 @@ def _forfeit_active_participant(
         len(remaining)
     )
     only_system_npcs_remaining = (
-        bool(remaining)
+        room.get("match_mode") != "ai_vs_ai"
+        and not all(p.get("participant_kind") == "system_npc" for p in room["participants"])
+        and bool(remaining)
         and all(
             item.get("participant_kind") == "system_npc" for item in remaining
         )

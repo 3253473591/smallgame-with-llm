@@ -23,6 +23,7 @@ from .wait_control import wait_control, WaitCancelled, cancelled_response
 from .invites import has_targeted_chat
 from .models import StartRoomBody
 from .database import init_db
+from .difficulty import difficulty_catalog, normalize_match_mode_and_difficulty
 from .desktop_demo import is_kwx_review_demo, KWX_DEMO_OWNER
 from .full_state import LEGACY_GAMES, full_state_response
 from .framework import (
@@ -1125,7 +1126,7 @@ async def platform_catalog():
         "supports_npcs": True, "uses_local_npc_strategy": False, "supports_stakes": False,
         "play_url": "/?game=draw_guess",
     })
-    return {"categories": categories, "games": games}
+    return {"categories": categories, "games": games, "difficulty": difficulty_catalog()}
 
 
 @app.get("/static/styles.css", include_in_schema=False)
@@ -1251,6 +1252,7 @@ async def human_whoami(request: Request):
         "machines": machines,
         "identity_label": f"{human_name} · {len(machines)} 只已绑定小机",
         "games": game_catalog(),
+        "difficulty": difficulty_catalog(),
         "npc_provider": npc_provider_capabilities(),
         "wallet": get_wallet("human", human_player_id),
         **notification_state,
@@ -1347,23 +1349,92 @@ async def human_create(request: Request, body: CreateRoomBody):
         raise DuelError("请通过本地启动脚本进入游戏平台", 403)
     if body.player_id != trusted_human:
         raise DuelError("人类身份与主站注入身份不一致", 403)
-    selected_ais = list(body.ai_players or [])
-    legacy_selected_ai = body.ai_player or body.opponent_id
-    if not selected_ais and legacy_selected_ai is not None:
-        selected_ais = [legacy_selected_ai]
-    if not selected_ais:
-        raise DuelError("开新对局需要先选择一只已绑定小机")
-    machines = _trusted_bound_ais(request)
-    allowed_ais = {machine["id"] for machine in machines}
-    if any(selected_ai not in allowed_ais for selected_ai in selected_ais):
-        raise DuelError("所选小机不在当前账号的绑定清单中", 403)
+    try:
+        resolved_match_mode, resolved_difficulty = normalize_match_mode_and_difficulty(
+            body.match_mode, body.difficulty
+        )
+    except ValueError as exc:
+        raise DuelError(str(exc), 400) from exc
     try:
         game = get_game(body.game_type)
     except ValueError as exc:
         raise DuelError(str(exc)) from exc
     allowed_counts = game.resolved_allowed_player_counts()
-    target_count = body.target_player_count or (1 + len(selected_ais))
-    if allowed_counts == (2,):
+
+    if resolved_match_mode == "ai_vs_ai":
+        if body.stake > 0:
+            raise DuelError("AI 对弈仅支持娱乐局（筹码为 0）")
+        target_count = body.target_player_count or game.resolved_recommended_players()
+        if target_count not in allowed_counts:
+            if len(allowed_counts) == 1:
+                raise DuelError(f"{game.display_name}需要 {allowed_counts[0]} 名参与者")
+            raise DuelError(f"{game.display_name}只允许 {', '.join(map(str, allowed_counts))} 人桌")
+        if not game.supports_npcs:
+            raise DuelError(f"{game.display_name}未启用 AI 对弈")
+        if not game.uses_local_npc_strategy:
+            capability = npc_provider_capabilities()
+            if not capability["available"]:
+                raise DuelError(
+                    f"AI 对弈当前不可用：{capability['reason']}", 503
+                )
+        try:
+            personas = select_personas(target_count)
+        except PersonaConfigError as exc:
+            raise DuelError(str(exc), 503) from exc
+        npc_participants = [
+            {
+                "player_id": f"npc:{persona.id}",
+                "display_name": persona.display_name,
+                "role": "ai",
+                "participant_kind": "system_npc",
+                "npc_persona_id": persona.id,
+            }
+            for persona in personas
+        ]
+        first_player_id = (
+            secure_choice([p["player_id"] for p in npc_participants])
+            if body.mode == "random"
+            else npc_participants[0]["player_id"]
+        )
+        room = create_room(
+            body.game_type,
+            "ai_first",
+            "human",
+            body.player_id,
+            ordered_participants=npc_participants,
+            stake=0,
+            enforce_trusted_pair=True,
+            first_player_id=first_player_id,
+            rematch_of_room_id=body.rematch_of_room_id,
+            game_options=body.game_options,
+            target_player_count=target_count,
+            match_mode=resolved_match_mode,
+            difficulty=resolved_difficulty,
+        )
+        await _schedule_current_system_npc(room)
+        payload = spectator_response(room, request, None)
+        opener = room.get("current_actor") or {}
+        opening_note = f"先手：{opener.get('display_name') or first_player_id}。"
+        payload["message"] = (
+            f"AI 对弈房间 {room['room_id']} 已创建（{room['difficulty_label']}），正在自动对弈。{opening_note}"
+        )
+        return payload
+
+    selected_ais = list(body.ai_players or [])
+    legacy_selected_ai = body.ai_player or body.opponent_id
+    if not selected_ais and legacy_selected_ai is not None:
+        selected_ais = [legacy_selected_ai]
+    direct_npc_duel = body.fill_with_npcs and body.ai_players == [] and legacy_selected_ai is None
+    if not selected_ais and not direct_npc_duel:
+        raise DuelError("开新对局需要先选择一只已绑定小机")
+    machines = _trusted_bound_ais(request)
+    allowed_ais = {machine["id"] for machine in machines}
+    if any(selected_ai not in allowed_ais for selected_ai in selected_ais):
+        raise DuelError("所选小机不在当前账号的绑定清单中", 403)
+    target_count = body.target_player_count or (
+        game.resolved_recommended_players() if direct_npc_duel else (1 + len(selected_ais))
+    )
+    if allowed_counts == (2,) and not direct_npc_duel:
         if target_count != 2 or body.fill_with_npcs:
             raise DuelError(f"{game.display_name}只支持双人绑定人机对局")
     if target_count not in allowed_counts:
@@ -1402,15 +1473,18 @@ async def human_create(request: Request, body: CreateRoomBody):
         }
         for persona in personas
     ]
+    ai_candidates = [
+        *selected_ais,
+        *(participant["player_id"] for participant in npc_participants),
+    ]
     if body.mode == "human_first":
         first_player_id = body.player_id
     elif body.mode == "ai_first":
-        first_player_id = secure_choice(selected_ais)
+        first_player_id = secure_choice(selected_ais or ai_candidates)
     else:
         first_player_id = secure_choice([
             body.player_id,
-            *selected_ais,
-            *(participant["player_id"] for participant in npc_participants),
+            *ai_candidates,
         ])
     resolved_mode = (
         "human_first" if first_player_id == body.player_id else "ai_first"
@@ -1420,7 +1494,7 @@ async def human_create(request: Request, body: CreateRoomBody):
         resolved_mode,
         "human",
         body.player_id,
-        opponent_id=selected_ais[0],
+        opponent_id=selected_ais[0] if selected_ais else npc_participants[0]["player_id"],
         ordered_participants=[
             {"player_id": body.player_id, "role": "human"},
             *(
@@ -1446,6 +1520,8 @@ async def human_create(request: Request, body: CreateRoomBody):
         rematch_of_room_id=body.rematch_of_room_id,
         game_options=body.game_options,
         target_player_count=target_count,
+        match_mode=resolved_match_mode,
+        difficulty=resolved_difficulty,
     )
     await _schedule_current_system_npc(room)
     opener = room.get("current_actor") or {}
@@ -1524,9 +1600,9 @@ async def human_spectator_rooms(request: Request):
 
 
 def spectator_response(room: dict, request: Request, perspective: str | None) -> dict:
-    trusted_human_player(request)
+    human_id = trusted_human_player(request)
     names = spectator_machine_names(request)
-    choices = room_spectator_choices(room, names, perspective)
+    choices = room_spectator_choices(room, names, perspective, human_player_id=human_id)
     viewer_id = perspective or choices[0]["id"]
     projected = project_room_for_viewer(room, viewer_id)
     projected["spectating"] = True
@@ -1539,7 +1615,7 @@ def spectator_response(room: dict, request: Request, perspective: str | None) ->
         **_web_room_clock(room),
         "timeline": [e for e in timeline if e.get("revision_at_send", room["revision"]) <= room["revision"]],
         # Short polling reauthenticates at the main proxy on every refresh.
-        "poll_after_ms": 3000,
+        "poll_after_ms": 800 if room.get("match_mode") == "ai_vs_ai" else 3000,
     }
 
 
@@ -1561,6 +1637,8 @@ async def human_state(
     # consume the machine's events/notifications or trigger NPC/takeover work.
     snapshot = get_room(room_id, read_only=True)
     if not any(p["player_id"] == player_id for p in snapshot["participants"]):
+        if snapshot.get("match_mode") == "ai_vs_ai" and snapshot.get("initiator_player_id") == player_id:
+            await _schedule_current_system_npc(snapshot)
         return JSONResponse(spectator_response(snapshot, request, perspective),
                             headers={"Cache-Control": "private, no-store"})
     if is_kwx_review_demo(snapshot):
@@ -1944,6 +2022,8 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
             enforce_trusted_pair=body.include_human,
             game_options=body.move if game.game_type == "liars_dice" else body.game_options,
             target_player_count=target_count,
+            match_mode=body.match_mode or ("human_ai" if body.include_human else "ai_vs_ai"),
+            difficulty=body.difficulty,
         )
         await _schedule_current_system_npc(room)
         if room["status"] == "playing":
@@ -2022,6 +2102,8 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
             enforce_trusted_pair=not ai_only,
             rematch_of_room_id=room_id,
             game_options=previous.get("game_options"),
+            match_mode=previous.get("match_mode"),
+            difficulty=previous.get("difficulty"),
         )
         await _schedule_current_system_npc(rematch)
         message = f"AI 已发起权威重赛，房间 {rematch['room_id']}。"

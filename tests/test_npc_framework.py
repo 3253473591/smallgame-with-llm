@@ -411,10 +411,10 @@ class NpcRoomContractTests(unittest.TestCase):
 
     def test_production_pair_and_plugin_opt_in_are_mandatory(self):
         participants = self.participants()
-        with self.assertRaisesRegex(framework.DuelError, "真实绑定小机"):
+        with self.assertRaisesRegex(framework.DuelError, "AI 对手"):
             framework.create_room(
                 DummyNpcMultiplayer.game_type, "human_first", "human", "human-1",
-                ordered_participants=[participants[0], participants[2], participants[3]],
+                ordered_participants=[participants[0]],
                 enforce_trusted_pair=True,
             )
         plugin = GAMES[DummyNpcMultiplayer.game_type]

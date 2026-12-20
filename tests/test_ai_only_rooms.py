@@ -122,7 +122,8 @@ class AiOnlyRoomsTests(unittest.IsolatedAsyncioTestCase):
     async def test_npc_fill_respects_game_count_capability_and_provider(self):
         await self.new("uno", ids=("701",), expected=400)
         await self.new("uno", ids=("701",), target_player_count=2, expected=400)
-        await self.new("tictactoe", ids=("701",), target_player_count=2, fill_with_npcs=True, expected=400)
+        ttt = await self.new("tictactoe", ids=("701",), target_player_count=2, fill_with_npcs=True)
+        self.assertEqual([p["participant_kind"] for p in ttt["participants"]], ["bound_machine", "system_npc"])
         await self.new("uno", ids=("701",), target_player_count=6, fill_with_npcs=True, expected=400)
         await self.new("mahjong", target_player_count=3, expected=400)
         await self.new("uno", target_player_count=2, stake=1000000000, expected=409)

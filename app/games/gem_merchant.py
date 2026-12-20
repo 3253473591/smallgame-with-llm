@@ -21,6 +21,7 @@ import random
 from copy import deepcopy
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, MoveResult
 from .tools import advance_flow, ensure_flow
 
@@ -475,7 +476,8 @@ class GemMerchant(GamePlugin):
     max_players = 2
     allowed_player_counts = (2,)
     recommended_players = 2
-    supports_npcs = False
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     # Refills, newly revealed pyramid cards and auto-resolved abilities are
     # random or rule-derived; the mover needs the public delta immediately.
@@ -1362,15 +1364,50 @@ class GemMerchant(GamePlugin):
         return deepcopy(state.get("result")) if state.get("result") else None
 
     def npc_legal_actions(self, state, actor, participants):
-        """Authoritative actions for temporary timeout assistance only.
-
-        There is no system NPC (``supports_npcs=False``). Assistance skips the
-        optional privilege/refill steps unless refilling is the only option.
-        """
+        """Authoritative actions for system NPCs and timeout assistance."""
         del participants
         actions = self._legal_actions_for(state, str(actor["player_id"]))
         core = [item for item in actions if item["action"] not in OPTIONAL_ACTIONS]
         return core or actions
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        spec = get_difficulty_spec(difficulty)
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for action in legal:
+            kind = action.get("action")
+            score = 0.0
+            if kind == "buy":
+                score = 100.0
+                if action.get("source") == "reserved":
+                    score += 10.0
+            elif kind == "choose_royal":
+                score = 95.0
+            elif kind == "take":
+                coords = action.get("coords") or []
+                score = 45.0 + len(coords) * 12.0
+            elif kind == "reserve":
+                score = 30.0
+            elif kind == "steal" or kind == "take_color":
+                score = 60.0
+            elif kind == "use_privilege":
+                score = 40.0
+            elif kind == "refill":
+                score = 15.0
+            elif kind == "discard_token":
+                score = 10.0
+            elif kind == "pass":
+                score = -10.0
+            scored.append((score, action))
+        return pick_scored_action(scored, spec.id)
 
     # MCP projections ---------------------------------------------------
 

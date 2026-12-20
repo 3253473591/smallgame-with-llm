@@ -95,10 +95,24 @@ def _canonical_body(path: str, method: str, raw: bytes) -> tuple[bytes, dict[str
     else:
         value["player_id"] = LOCAL_HUMAN_ID
         if is_create:
-            ai_players = _canonical_ai_players(value, allowed_ais)
-            value["opponent_id"] = ai_players[0]
-            value["ai_player"] = ai_players[0]
-            value["ai_players"] = ai_players
+            if value.get("match_mode") == "ai_vs_ai":
+                value.pop("opponent_id", None)
+                value.pop("ai_player", None)
+                value.pop("ai_players", None)
+            elif (
+                value.get("fill_with_npcs") is True
+                and value.get("ai_players") == []
+                and not value.get("ai_player")
+                and not value.get("opponent_id")
+            ):
+                value["ai_players"] = []
+                value.pop("ai_player", None)
+                value.pop("opponent_id", None)
+            else:
+                ai_players = _canonical_ai_players(value, allowed_ais)
+                value["opponent_id"] = ai_players[0]
+                value["ai_player"] = ai_players[0]
+                value["ai_players"] = ai_players
         elif room_suffix in _ROOM_SUFFIXES_WITH_OPPONENT:
             value["opponent_id"] = _valid_bound_ai(value.get("opponent_id"), allowed_ais) or LOCAL_AI_ID
     encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -108,21 +122,29 @@ def _canonical_body(path: str, method: str, raw: bytes) -> tuple[bytes, dict[str
 def _needs_external_npc_provider(payload: dict[str, Any] | None, *, mcp: bool) -> bool:
     if not payload or (mcp and payload.get("action") != "new"):
         return False
-    if payload.get("fill_with_npcs") is not True:
+    is_ai_vs_ai = not mcp and payload.get("match_mode") == "ai_vs_ai"
+    if not is_ai_vs_ai and payload.get("fill_with_npcs") is not True:
         return False
     game_type = payload.get("game_type")
-    target = payload.get("target_player_count")
-    if not isinstance(game_type, str) or isinstance(target, bool) or not isinstance(target, int):
+    if not isinstance(game_type, str):
         return False
     try:
         game = get_game(game_type)
         allowed = game.resolved_allowed_player_counts()
     except (TypeError, ValueError):
         return False
-    real_count = 2
-    if not mcp and isinstance(payload.get("ai_players"), list) and payload["ai_players"]:
-        real_count = 1 + len(payload["ai_players"])
-    npc_count = target - real_count
+    target = payload.get("target_player_count")
+    if target is None and is_ai_vs_ai:
+        target = game.resolved_recommended_players()
+    if isinstance(target, bool) or not isinstance(target, int):
+        return False
+    if is_ai_vs_ai:
+        npc_count = target
+    else:
+        real_count = 2
+        if not mcp and isinstance(payload.get("ai_players"), list):
+            real_count = 1 + len(payload["ai_players"])
+        npc_count = target - real_count
     return bool(
         npc_count > 0
         and target in allowed

@@ -1,10 +1,13 @@
 from copy import deepcopy
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, MoveResult
 
 
 class Jungle(GamePlugin):
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     mcp_immediate_public_events = True
     game_type = "jungle"
@@ -320,3 +323,82 @@ class Jungle(GamePlugin):
         start = f"{chr(ord('A') + from_col)}{from_row + 1}"
         end = f"{chr(ord('A') + to_col)}{to_row + 1}"
         return f"{beast} {start}→{end}"
+
+    def npc_legal_actions(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        del participants
+        return self._legal_moves_for(state, actor["token"])
+
+    def _eval_jungle(self, board: list[list[str | None]], my_mark: str, opp_mark: str) -> float:
+        opp_den = self.dens[opp_mark]
+        my_den = self.dens[my_mark]
+        score = 0.0
+        for r in range(9):
+            for c in range(7):
+                cell = board[r][c]
+                if not cell:
+                    continue
+                owner, beast = self._piece(cell)
+                rank = self.ranks[beast]
+                val = rank * 14.0 + (18.0 if beast == "R" else 0.0)
+                if owner == my_mark:
+                    dist = abs(r - opp_den[0]) + abs(c - opp_den[1])
+                    score += val + (14.0 - dist) * 2.5
+                    if (r, c) == opp_den:
+                        return 100000.0
+                    if (r, c) in self.traps[opp_mark]:
+                        score -= val * 0.45
+                else:
+                    dist = abs(r - my_den[0]) + abs(c - my_den[1])
+                    score -= val + (14.0 - dist) * 2.8
+                    if (r, c) == my_den:
+                        return -100000.0
+                    if (r, c) in self.traps[my_mark]:
+                        score += val * 0.45
+        return score
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        my_mark = actor["token"]
+        opp_mark = "O" if my_mark == "X" else "X"
+        opp_den = self.dens[opp_mark]
+        spec = get_difficulty_spec(difficulty)
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for move in legal:
+            fr, fc, tr, tc = move["from_row"], move["from_col"], move["to_row"], move["to_col"]
+            if (tr, tc) == opp_den:
+                return move
+            board = [row[:] for row in state["board"]]
+            captured = board[tr][tc]
+            board[tr][tc] = board[fr][fc]
+            board[fr][fc] = None
+            val = self._eval_jungle(board, my_mark, opp_mark)
+            if captured is not None:
+                val += self.ranks[self._piece(captured)[1]] * 8.0
+            if spec.id in {"expert", "extreme"}:
+                nxt_state = {"board": board}
+                opp_moves = self._legal_moves_for(nxt_state, opp_mark)
+                worst = val
+                for om in opp_moves:
+                    ofr, ofc, otr, otc = om["from_row"], om["from_col"], om["to_row"], om["to_col"]
+                    if (otr, otc) == self.dens[my_mark]:
+                        worst = -90000.0
+                        break
+                    if board[otr][otc] is not None:
+                        cap_val = self.ranks[self._piece(board[otr][otc])[1]] * 16.0
+                        worst = min(worst, val - cap_val)
+                val = worst
+            scored.append((val, move))
+        return pick_scored_action(scored, spec.id)

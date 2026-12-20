@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 from . import shared_ai
+from .difficulty import get_difficulty_spec, get_match_mode_spec
 
 
 GLOBAL_PLAYER_RULES = (
@@ -89,11 +90,21 @@ class NpcDecisionRequest:
     public_actions: list[dict[str, Any]]
     legal_actions: list[dict[str, Any]]
     action_spec: dict[str, Any] | None = None
+    difficulty: str = "casual"
+    match_mode: str = "human_ai"
 
     def payload(self) -> dict[str, Any]:
+        diff_spec = get_difficulty_spec(self.difficulty)
+        mode_spec = get_match_mode_spec(self.match_mode)
         payload = {
             "persona": self.persona,
             "game_rules": self.game_rules,
+            "match_mode": mode_spec.id,
+            "difficulty": {
+                "id": diff_spec.id,
+                "label": diff_spec.label,
+                "behavior": diff_spec.behavior,
+            },
             "participants": self.participants,
             "public_state": self.public_state,
             "private_state": self.private_state,
@@ -106,8 +117,10 @@ class NpcDecisionRequest:
         return payload
 
     def messages(self) -> list[dict[str, str]]:
+        base_rules = MONOPOLY_PLAYER_RULES if self.action_spec is not None else GLOBAL_PLAYER_RULES
+        diff_spec = get_difficulty_spec(self.difficulty)
         return [
-            {"role": "system", "content": MONOPOLY_PLAYER_RULES if self.action_spec is not None else GLOBAL_PLAYER_RULES},
+            {"role": "system", "content": f"{base_rules}\n{diff_spec.prompt_guidance}"},
             {
                 "role": "user",
                 "content": json.dumps(
@@ -246,7 +259,12 @@ class SharedAiNpcProvider(NpcProvider):
         persona_id = request.persona.get("id", "").removeprefix("shared-")
         player = next((p for p in players if p["id"] == persona_id), players[0])
         prompt = "\n\n".join(message["content"] for message in request.messages())
-        content = json.dumps({"playerId": player["id"], "prompt": prompt}, ensure_ascii=False).encode()
+        body: dict[str, Any] = {"playerId": player["id"], "prompt": prompt}
+        if isinstance(request, NpcDecisionRequest):
+            diff_spec = get_difficulty_spec(request.difficulty)
+            body["difficulty"] = diff_spec.id
+            body["reasoningEffort"] = diff_spec.reasoning_effort
+        content = json.dumps(body, ensure_ascii=False).encode()
         try:
             response = await shared_ai.request_provider("POST", "platform-turn", content=content)
             if response.status_code != 200:
@@ -340,14 +358,16 @@ class OpenAICompatibleNpcProvider(_HttpNpcProvider):
         self.model = model
 
     async def decide(self, request: NpcDecisionRequest) -> ProviderDecision:
+        diff_spec = get_difficulty_spec(request.difficulty)
+        scaled_tokens = max(128, min(4096, int(round(self.max_tokens * diff_spec.max_tokens_scale))))
         value = await self._post_json(
             self.endpoint,
             headers={"Authorization": f"Bearer {self.api_key}"},
             payload={
                 "model": self.model,
                 "messages": request.messages(),
-                "temperature": 0,
-                "max_tokens": self.max_tokens,
+                "temperature": diff_spec.temperature,
+                "max_tokens": scaled_tokens,
                 "response_format": {"type": "json_object"},
             },
         )

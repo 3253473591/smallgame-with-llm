@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import json
 from copy import deepcopy
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from typing import Any
 
 from .database import connect, decode_room
 from .desktop_demo import is_desktop_demo
+from .difficulty import get_difficulty_spec
 from .framework import (
     DuelError,
     _decorate,
@@ -378,11 +380,15 @@ def _decision_request(
     ):
         raise DuelError("NPC 插件必须提供规则、状态和至少一个合法行动")
     action_map = _action_map(legal_actions)
+    difficulty = room.get("difficulty") or "casual"
+    match_mode = room.get("match_mode") or "human_ai"
+    diff_spec = get_difficulty_spec(difficulty)
+    shortlist_limit = min(NPC_LEGAL_ACTION_SHORTLIST_LIMIT, diff_spec.shortlist_limit)
     selected_actions = [
         legal_actions[index]
         for index in _shortlist_indices(
             len(legal_actions),
-            len(legal_actions) if game.game_type == "monopoly" else min(len(legal_actions), NPC_LEGAL_ACTION_SHORTLIST_LIMIT),
+            len(legal_actions) if game.game_type == "monopoly" else min(len(legal_actions), shortlist_limit),
         )
     ]
     exposed_actions = [
@@ -401,6 +407,8 @@ def _decision_request(
         public_actions=public_actions,
         legal_actions=exposed_actions,
         action_spec=game.npc_action_spec(state, actor) if game.game_type == "monopoly" and not temporary else None,
+        difficulty=diff_spec.id,
+        match_mode=match_mode,
     )
     return request, action_map
 
@@ -496,13 +504,16 @@ def _finish_npc_action(
         and updated.get("current_player_id") == npc_player_id
     ):
         return None
+    active_provider = provider or get_npc_provider()
+    if provider is None and not active_provider.available:
+        return None
     claim = complete_npc_full_turn(
         updated["room_id"], npc_player_id, int(updated["revision"]),
         allow_speech=updated["game_type"] != "monopoly",
     )
     if claim is None:
         return None
-    return _schedule_npc_speech(claim, provider or get_npc_provider())
+    return _schedule_npc_speech(claim, active_provider)
 
 
 def _stored_decision(ticket: NpcDecisionTicket) -> tuple[dict[str, Any], str | None]:
@@ -623,9 +634,13 @@ async def run_current_npc_turn(
             actor_copy = deepcopy(actor)
             participants = deepcopy(room["participants"])
             state = deepcopy(room["board_state"])
-            action = game.choose_local_npc_action(
-                state, actor_copy, participants
-            )
+            difficulty = room.get("difficulty") or "casual"
+            chooser = game.choose_local_npc_action
+            params = inspect.signature(chooser).parameters
+            if "difficulty" in params:
+                action = chooser(state, actor_copy, participants, difficulty=difficulty)
+            else:
+                action = chooser(state, actor_copy, participants)
             if (
                 not isinstance(action, dict)
                 or action not in legal_actions

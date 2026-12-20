@@ -1771,6 +1771,88 @@ function renderSelectedStakeHint() {
   media?.addEventListener?.("change", syncLabel);
 }
 
+const DEFAULT_DIFFICULTY_MATRIX = {
+  levels: [
+    {id: "casual", label: "休闲", behavior: "轻松陪玩，适度容错"},
+    {id: "advanced", label: "进阶", behavior: "有策略性和挑战性"},
+    {id: "expert", label: "专家", behavior: "充分发挥模型推理能力"},
+    {id: "extreme", label: "极限", behavior: "最高可用推理强度及适用的游戏引擎强度"},
+  ],
+  modes: {
+    human_ai: {
+      id: "human_ai",
+      label: "人机陪玩",
+      enabled: ["casual", "advanced", "expert", "extreme"],
+      disabled: [],
+      default: "casual",
+    },
+    ai_vs_ai: {
+      id: "ai_vs_ai",
+      label: "AI 对弈",
+      enabled: ["expert", "extreme"],
+      disabled: ["casual", "advanced"],
+      default: "expert",
+    },
+  },
+};
+
+function difficultyMatrix() {
+  return identity?.difficulty || DEFAULT_DIFFICULTY_MATRIX;
+}
+
+function selectedMatchMode() {
+  return $("matchMode")?.value === "ai_vs_ai" ? "ai_vs_ai" : "human_ai";
+}
+
+function selectedDifficulty() {
+  const mode = selectedMatchMode();
+  const matrix = difficultyMatrix();
+  const modeSpec = matrix.modes[mode] || DEFAULT_DIFFICULTY_MATRIX.modes.human_ai;
+  const raw = $("difficulty")?.value || modeSpec.default;
+  return modeSpec.enabled.includes(raw) ? raw : modeSpec.default;
+}
+
+function syncDifficultyControls({resetDefault = false} = {}) {
+  const select = $("difficulty");
+  if (!select) return;
+  const mode = selectedMatchMode();
+  const matrix = difficultyMatrix();
+  const modeSpec = matrix.modes[mode] || DEFAULT_DIFFICULTY_MATRIX.modes.human_ai;
+  const enabled = new Set(modeSpec.enabled);
+  [...select.options].forEach((option) => {
+    const allowed = enabled.has(option.value);
+    option.disabled = !allowed;
+  });
+  if (resetDefault || !enabled.has(select.value)) {
+    select.value = modeSpec.default;
+  }
+  const levelSpec = matrix.levels.find((item) => item.id === select.value);
+  const hint = $("difficultyHint");
+  if (hint) {
+    const baseText = levelSpec ? `${levelSpec.label}：${levelSpec.behavior}` : "";
+    hint.textContent = mode === "ai_vs_ai"
+      ? `${baseText}（AI 对弈已置灰休闲与进阶）`
+      : baseText;
+  }
+  const stakeInput = $("stake");
+  if (stakeInput) {
+    if (mode === "ai_vs_ai") {
+      stakeInput.value = "0";
+      stakeInput.disabled = true;
+    } else {
+      stakeInput.disabled = false;
+    }
+  }
+  const modeSelect = $("mode");
+  if (modeSelect) {
+    const humanFirstOpt = [...modeSelect.options].find((o) => o.value === "human_first");
+    if (humanFirstOpt) humanFirstOpt.disabled = mode === "ai_vs_ai";
+    if (mode === "ai_vs_ai" && modeSelect.value === "human_first") {
+      modeSelect.value = "random";
+    }
+  }
+}
+
 function selectedTargetPlayerCount() {
   const {maxPlayers} = selectedGameRequirement();
   if (maxPlayers <= 2) return 2;
@@ -1779,6 +1861,12 @@ function selectedTargetPlayerCount() {
 
 function selectedFillWithNpcs() {
   const requirement = selectedGameRequirement();
+  if (selectedMatchMode() === "ai_vs_ai") {
+    return requirement.supportsNpcs && requirement.npcAvailable;
+  }
+  if (requirement.maxPlayers <= 2 && $("aiPlayer")?.value === "__npc__") {
+    return requirement.supportsNpcs && requirement.npcAvailable;
+  }
   return requirement.maxPlayers > 2
     && requirement.supportsNpcs
     && requirement.npcAvailable
@@ -1791,13 +1879,15 @@ function configureParticipantPicker() {
     maxPlayers, allowedPlayerCounts, recommendedPlayers, supportsNpcs, npcAvailable,
     localNpcStrategy,
   } = selectedGameRequirement();
+  const matchMode = selectedMatchMode();
+  const isAiVsAi = matchMode === "ai_vs_ai";
   const multiplayer = maxPlayers > 2;
   const selected = selectedParticipantIds();
   const picker = select.closest(".participant-picker");
   const wasMultiplayer = picker.dataset.selectionMode === "multiple";
   if (multiplayer && !wasMultiplayer) {
     selectedMachineIds.clear();
-    selected.forEach((playerId) => selectedMachineIds.add(playerId));
+    selected.filter((id) => id !== "__npc__").forEach((playerId) => selectedMachineIds.add(playerId));
   } else if (!multiplayer && wasMultiplayer) {
     select.value = selected[0] || "";
   }
@@ -1818,18 +1908,20 @@ function configureParticipantPicker() {
       ? previousTarget
       : (allowed.includes(recommendedPlayers) ? recommendedPlayers : allowed[0]);
     targetSelect.value = String(preferred);
-    $("fillWithNpcs").disabled = !supportsNpcs || !npcAvailable;
-    if (!supportsNpcs || !npcAvailable) $("fillWithNpcs").checked = false;
+    $("fillWithNpcs").disabled = isAiVsAi || !supportsNpcs || !npcAvailable;
+    if (isAiVsAi) $("fillWithNpcs").checked = supportsNpcs && npcAvailable;
+    else if (!supportsNpcs || !npcAvailable) $("fillWithNpcs").checked = false;
     $("npcProviderHint").textContent = !supportsNpcs
       ? "该游戏不提供 NPC 补位"
       : (!npcAvailable
         ? "部署者尚未配置 NPC 通道"
-        : (localNpcStrategy ? "本游戏 NPC 使用本地规则策略" : "每桌最多补入 4 名 NPC"));
+        : (localNpcStrategy ? "本游戏 NPC 使用本地规则策略" : (isAiVsAi ? "AI 对弈全席由 AI 自动接管" : "每桌最多补入 4 名 NPC")));
   }
+  picker.classList.toggle("hidden", isAiVsAi);
   picker.dataset.selectionMode = multiplayer ? "multiple" : "single";
-  $("aiSingleField").classList.toggle("hidden", multiplayer);
-  $("aiMultiField").classList.toggle("hidden", !multiplayer);
-  if (multiplayer) {
+  $("aiSingleField").classList.toggle("hidden", isAiVsAi || multiplayer);
+  $("aiMultiField").classList.toggle("hidden", isAiVsAi || !multiplayer);
+  if (multiplayer && !isAiVsAi) {
     const allowedIds = new Set(selectedParticipantIds().slice(0, selectedTargetPlayerCount() - 1));
     [...selectedMachineIds].forEach((playerId) => {
       if (!allowedIds.has(playerId)) selectedMachineIds.delete(playerId);
@@ -1839,6 +1931,7 @@ function configureParticipantPicker() {
     closeMachineMultiPicker();
     if (selected.length > 1) select.value = selected[0];
   }
+  syncDifficultyControls();
   renderCreateSeatPreview();
 }
 
@@ -1846,8 +1939,22 @@ function updateCreateButtonState() {
   const {
     allowedPlayerCounts, supportsNpcs, npcAvailable,
   } = selectedGameRequirement();
-  const selectedMachineCount = selectedParticipantIds().length;
+  const matchMode = selectedMatchMode();
   const targetCount = selectedTargetPlayerCount();
+  if (matchMode === "ai_vs_ai") {
+    const ready = Boolean(
+      identity
+      && selectedGameType($("gameType"))
+      && allowedPlayerCounts.includes(targetCount)
+      && supportsNpcs
+      && npcAvailable
+    );
+    $("createButton").disabled = !ready;
+    return ready;
+  }
+  const rawSelected = selectedParticipantIds();
+  const directNpc = rawSelected.length === 1 && rawSelected[0] === "__npc__";
+  const selectedMachineCount = directNpc ? 0 : rawSelected.filter((id) => id !== "__npc__").length;
   const npcCount = targetCount - 1 - selectedMachineCount;
   const fillWithNpcs = selectedFillWithNpcs();
   const stakeValue = Number($("stake").value);
@@ -1856,7 +1963,7 @@ function updateCreateButtonState() {
     identity
     && selectedGameType($("gameType"))
     && $("mode").value
-    && selectedMachineCount >= 1
+    && (directNpc ? (supportsNpcs && npcAvailable) : selectedMachineCount >= 1)
     && allowedPlayerCounts.includes(targetCount)
     && npcCount >= 0
     && npcCount <= 4
@@ -1895,6 +2002,10 @@ function syncMachinePicker(machines) {
     option.textContent = machine.name;
     select.appendChild(option);
   });
+  const npcOption = document.createElement("option");
+  npcOption.value = "__npc__";
+  npcOption.textContent = "内置 AI 陪玩（自动出招）";
+  select.appendChild(npcOption);
   // 单机时只有一个 option，保持可见可读；原生 disabled 在部分移动端会显示为空。
   select.disabled = false;
   select.dataset.locked = machines.length === 1 ? "true" : "false";
@@ -1928,26 +2039,36 @@ function renderSeatPreview(machines) {
   preview.classList.toggle("hidden", !identity);
   if (!identity) return;
   const targetCount = selectedTargetPlayerCount();
-  const npcCount = Math.max(0, targetCount - 1 - machines.length);
+  const matchMode = selectedMatchMode();
+  const diffId = selectedDifficulty();
+  const diffLabel = difficultyMatrix().levels.find((l) => l.id === diffId)?.label || diffId;
   const fill = selectedFillWithNpcs();
-  const seats = [
-    {
-      label: identity.human_name || "你",
-      kind: "人类",
-      balance: identity.wallet && identity.wallet.balance,
-    },
-    ...machines.map((machine) => ({
-      label: machine.name,
-      kind: "小机",
-      balance: selectedMachineWallets.has(machine.id)
-        ? selectedMachineWallets.get(machine.id)?.balance
-        : "…",
-    })),
-    ...Array.from({length: npcCount}, () => ({
-      label: fill ? "待随机" : "空位",
-      kind: fill ? "NPC" : "未补齐",
-    })),
-  ];
+  const seats = matchMode === "ai_vs_ai"
+    ? Array.from({length: targetCount}, (_, idx) => ({
+      label: `AI 席位 ${idx + 1}`,
+      kind: `AI · ${diffLabel}`,
+    }))
+    : (() => {
+      const npcCount = Math.max(0, targetCount - 1 - machines.length);
+      return [
+        {
+          label: identity.human_name || "你",
+          kind: "人类",
+          balance: identity.wallet && identity.wallet.balance,
+        },
+        ...machines.map((machine) => ({
+          label: machine.name,
+          kind: "小机",
+          balance: selectedMachineWallets.has(machine.id)
+            ? selectedMachineWallets.get(machine.id)?.balance
+            : "…",
+        })),
+        ...Array.from({length: npcCount}, () => ({
+          label: fill ? `内置 AI（${diffLabel}）` : "空位",
+          kind: fill ? "NPC" : "未补齐",
+        })),
+      ];
+    })();
   seats.slice(0, targetCount).forEach((seat, index) => {
     const item = document.createElement("article");
     item.className = "seat-preview-item";
@@ -2081,26 +2202,35 @@ async function loadIdentity({quiet = false} = {}) {
 
 async function createRoom() {
   if (!updateCreateButtonState()) {
-    showNotice("请按当前棋种人数要求选好对手、棋种与先手。", true);
+    showNotice("请按当前棋种人数要求选好模式、难度、对手与先手。", true);
     return;
   }
-  const participantIds = selectedParticipantIds();
-  const aiPlayer = participantIds[0];
-  const stake = Number($("stake").value);
+  const matchMode = selectedMatchMode();
+  const difficulty = selectedDifficulty();
+  const rawParticipantIds = selectedParticipantIds();
+  const directNpc = matchMode === "human_ai" && rawParticipantIds.length === 1 && rawParticipantIds[0] === "__npc__";
+  const participantIds = directNpc ? [] : rawParticipantIds.filter((id) => id !== "__npc__");
+  const aiPlayer = participantIds[0] || null;
+  const stake = matchMode === "ai_vs_ai" ? 0 : Number($("stake").value);
+  const payload = {
+    game_type: selectedGameType($("gameType")),
+    game_options: selectedGameOptions($("gameType")),
+    mode: $("mode").value,
+    match_mode: matchMode,
+    difficulty,
+    stake,
+    target_player_count: selectedTargetPlayerCount(),
+    fill_with_npcs: selectedFillWithNpcs(),
+  };
+  if (matchMode === "human_ai") {
+    payload.ai_players = participantIds;
+    if (aiPlayer) payload.ai_player = aiPlayer;
+  }
   try {
     $("createButton").disabled = true;
     const data = await request("/api/rooms", {
       method: "POST",
-      body: JSON.stringify({
-        ai_player: aiPlayer,
-        ai_players: participantIds,
-        game_type: selectedGameType($("gameType")),
-        game_options: selectedGameOptions($("gameType")),
-        mode: $("mode").value,
-        stake,
-        target_player_count: selectedTargetPlayerCount(),
-        fill_with_npcs: selectedFillWithNpcs(),
-      }),
+      body: JSON.stringify(payload),
     });
     if (data.room.status === "pending") {
       room = null;
@@ -4368,6 +4498,12 @@ function renderGame(nextRoom, message = "", timeline = []) {
     for (const attribute of ["role", "tabindex", "aria-label"]) $("turn").removeAttribute(attribute);
   }
   $("turn").classList.toggle("my-turn", humanCanMove);
+  const roomDifficultyMeta = $("roomDifficultyMeta");
+  if (roomDifficultyMeta) {
+    const modeText = room.match_mode_label || (room.match_mode === "ai_vs_ai" ? "AI 对弈" : "人机陪玩");
+    const diffText = room.difficulty_label || room.difficulty || "休闲";
+    roomDifficultyMeta.textContent = `${modeText} · ${diffText}`;
+  }
   const roomStakeLabel = room.stake_label
     || (room.stake > 0 ? `🪙${room.stake}/人` : "娱乐局");
   $("roomStake").textContent = room.stake_hint
@@ -5148,6 +5284,16 @@ $("gameType").addEventListener("change", () => {
   renderSelectedStakeHint();
 });
 $("mode").addEventListener("change", updateCreateButtonState);
+$("matchMode")?.addEventListener("change", () => {
+  syncDifficultyControls({resetDefault: true});
+  configureParticipantPicker();
+  renderSelectedStakeHint();
+});
+$("difficulty")?.addEventListener("change", () => {
+  syncDifficultyControls();
+  renderCreateSeatPreview();
+});
+syncDifficultyControls({resetDefault: true});
 $("stake").addEventListener("input", () => {
   updateCreateButtonState();
   renderSelectedStakeHint();

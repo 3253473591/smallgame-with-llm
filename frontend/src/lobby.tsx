@@ -41,9 +41,13 @@ function GameCard({ game }: { game: Game }) {
 
 function RecentRoom({ room, catalog }: { room: RoomSummary; catalog: Catalog }) {
   const name = catalog.games.find((game) => game.game_type === room.game_type)?.display_name ?? room.game_type;
+  const modeMeta = [room.match_mode_label, room.difficulty_label].filter(Boolean).join(' · ');
   return (
     <a className="recent-room" href={`/?room=${encodeURIComponent(room.room_id)}`}>
-      <span><strong>{name}</strong><small>{room.participants?.map((seat) => seat.display_name).join(' · ')}</small></span>
+      <span>
+        <strong>{name}{modeMeta ? ` · ${modeMeta}` : ''}</strong>
+        <small>{room.participants?.map((seat) => seat.display_name).join(' · ')}</small>
+      </span>
       <span className="room-state">{statusLabels[room.status] ?? room.status}</span>
     </a>
   );

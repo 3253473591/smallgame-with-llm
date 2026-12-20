@@ -1,10 +1,13 @@
 from copy import deepcopy
 from typing import Any
 
+from ..difficulty import get_difficulty_spec, pick_scored_action
 from .base import GamePlugin, MoveResult, move_coordinates
 
 
 class Othello(GamePlugin):
+    supports_npcs = True
+    uses_local_npc_strategy = True
     supports_stakes = True
     mcp_immediate_public_events = True
     game_type = "othello"
@@ -150,3 +153,118 @@ class Othello(GamePlugin):
         projected = deepcopy(state)
         self._sync_legal_moves(projected)
         return projected
+
+    _POSITION_WEIGHTS = (
+        (100, -25, 10, 5, 5, 10, -25, 100),
+        (-25, -40, -2, -2, -2, -2, -40, -25),
+        (10, -2, 5, 1, 1, 5, -2, 10),
+        (5, -2, 1, 0, 0, 1, -2, 5),
+        (5, -2, 1, 0, 0, 1, -2, 5),
+        (10, -2, 5, 1, 1, 5, -2, 10),
+        (-25, -40, -2, -2, -2, -2, -40, -25),
+        (100, -25, 10, 5, 5, 10, -25, 100),
+    )
+
+    def npc_legal_actions(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        del participants
+        return self._legal_moves_for(state, actor["token"])
+
+    def _eval_othello(self, state: dict[str, Any], my_mark: str, opp_mark: str) -> float:
+        board = state["board"]
+        pos = 0.0
+        my_count = 0
+        opp_count = 0
+        for r in range(8):
+            for c in range(8):
+                cell = board[r][c]
+                if cell == my_mark:
+                    pos += self._POSITION_WEIGHTS[r][c]
+                    my_count += 1
+                elif cell == opp_mark:
+                    pos -= self._POSITION_WEIGHTS[r][c]
+                    opp_count += 1
+        my_mob = len(self._legal_moves_for(state, my_mark))
+        opp_mob = len(self._legal_moves_for(state, opp_mark))
+        total_pieces = my_count + opp_count
+        if total_pieces >= 56 or (my_mob == 0 and opp_mob == 0):
+            return (my_count - opp_count) * 100.0
+        return pos + (my_mob - opp_mob) * 6.0 + (my_count - opp_count) * 0.5
+
+    def _alphabeta_othello(
+        self,
+        state: dict[str, Any],
+        depth: int,
+        alpha: float,
+        beta: float,
+        turn: str,
+        my_mark: str,
+        opp_mark: str,
+    ) -> float:
+        if depth == 0:
+            return self._eval_othello(state, my_mark, opp_mark)
+        moves = self._legal_moves_for(state, turn)
+        other = self._opponent(turn)
+        if not moves:
+            if not self._legal_moves_for(state, other):
+                return self._eval_othello(state, my_mark, opp_mark)
+            return self._alphabeta_othello(state, depth - 1, alpha, beta, other, my_mark, opp_mark)
+        maximizing = turn == my_mark
+        if maximizing:
+            best = -1e9
+            for move in moves:
+                nxt = {"board": [row[:] for row in state["board"]]}
+                flips = self._flips(nxt, move["row"], move["col"], turn)
+                nxt["board"][move["row"]][move["col"]] = turn
+                for fr, fc in flips:
+                    nxt["board"][fr][fc] = turn
+                val = self._alphabeta_othello(nxt, depth - 1, alpha, beta, other, my_mark, opp_mark)
+                if val > best:
+                    best = val
+                alpha = max(alpha, best)
+                if alpha >= beta:
+                    break
+            return best
+        best = 1e9
+        for move in moves:
+            nxt = {"board": [row[:] for row in state["board"]]}
+            flips = self._flips(nxt, move["row"], move["col"], turn)
+            nxt["board"][move["row"]][move["col"]] = turn
+            for fr, fc in flips:
+                nxt["board"][fr][fc] = turn
+            val = self._alphabeta_othello(nxt, depth - 1, alpha, beta, other, my_mark, opp_mark)
+            if val < best:
+                best = val
+            beta = min(beta, best)
+            if alpha >= beta:
+                break
+        return best
+
+    def choose_local_npc_action(
+        self,
+        state: dict[str, Any],
+        actor: dict[str, Any],
+        participants: list[dict[str, Any]],
+        difficulty: str = "casual",
+    ) -> dict[str, Any]:
+        legal = self.npc_legal_actions(state, actor, participants)
+        if len(legal) == 1:
+            return legal[0]
+        my_mark = actor["token"]
+        opp_mark = self._opponent(my_mark)
+        spec = get_difficulty_spec(difficulty)
+        depth = {"casual": 1, "advanced": 2, "expert": 3, "extreme": 4}[spec.id]
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for move in legal:
+            nxt = {"board": [row[:] for row in state["board"]]}
+            flips = self._flips(nxt, move["row"], move["col"], my_mark)
+            nxt["board"][move["row"]][move["col"]] = my_mark
+            for fr, fc in flips:
+                nxt["board"][fr][fc] = my_mark
+            score = self._alphabeta_othello(nxt, depth - 1, -1e9, 1e9, opp_mark, my_mark, opp_mark)
+            scored.append((score, move))
+        return pick_scored_action(scored, spec.id)

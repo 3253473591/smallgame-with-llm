@@ -120,6 +120,23 @@ export function GameLayout() {
                   </div>
                   <div className="create-settings">
                   <label className="pixel-field">
+                    <span>对局模式</span>
+                    <select id="matchMode" aria-label="对局模式" defaultValue="human_ai">
+                      <option value="human_ai">人机陪玩</option>
+                      <option value="ai_vs_ai">AI 对弈</option>
+                    </select>
+                  </label>
+                  <label className="pixel-field">
+                    <span>AI 难度</span>
+                    <select id="difficulty" aria-label="AI 难度" aria-describedby="difficultyHint" defaultValue="casual">
+                      <option value="casual">休闲 · 轻松陪玩</option>
+                      <option value="advanced">进阶 · 策略挑战</option>
+                      <option value="expert">专家 · 深度推理</option>
+                      <option value="extreme">极限 · 最高强度</option>
+                    </select>
+                    <small id="difficultyHint" className="stake-game-hint" aria-live="polite"></small>
+                  </label>
+                  <label className="pixel-field">
                     <span className="first-player-label">谁先走</span>
                     <select id="mode">
                       <option value="human_first">你先手</option>
@@ -213,6 +230,11 @@ export function GameLayout() {
                   <span className="game-meta-item">
                     <span className="game-meta-label">状态</span>
                     <strong id="status">—</strong>
+                  </span>
+                  <span className="game-meta-separator" aria-hidden="true">·</span>
+                  <span className="game-meta-item">
+                    <span className="game-meta-label">模式</span>
+                    <strong id="roomDifficultyMeta">人机陪玩 · 休闲</strong>
                   </span>
                   <span className="game-meta-separator" aria-hidden="true">·</span>
                   <span className="game-meta-item">

@@ -71,9 +71,8 @@ class ProviderBoundaryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_global_rules_prioritize_winning_and_allow_public_inference(self):
         system_message = provider_request().messages()[0]
-        self.assertEqual(system_message, {
-            "role": "system", "content": GLOBAL_PLAYER_RULES,
-        })
+        self.assertEqual(system_message["role"], "system")
+        self.assertTrue(system_message["content"].startswith(GLOBAL_PLAYER_RULES))
         for required in (
             "首要目标是理解规则并争取获胜",
             "己方私有信息、公共局面和其他玩家已公开行动",
@@ -210,7 +209,8 @@ class ProviderBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["role"] for item in messages], ["system", "user"])
         sent = json.loads(messages[1]["content"])
         self.assertEqual(set(sent), {
-            "persona", "game_rules", "participants", "public_state",
+            "persona", "game_rules", "match_mode", "difficulty",
+            "participants", "public_state",
             "private_state", "recent_public_events", "public_actions",
             "legal_actions",
         })
@@ -531,7 +531,8 @@ class NpcControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             set(json.loads(request.messages()[1]["content"])),
             {
-                "persona", "game_rules", "participants", "public_state",
+                "persona", "game_rules", "match_mode", "difficulty",
+                "participants", "public_state",
                 "private_state", "recent_public_events", "public_actions",
                 "legal_actions",
             },

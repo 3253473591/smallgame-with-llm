@@ -32,7 +32,7 @@ function startGameController(): Promise<void> {
   controllerStartup = (async () => {
     await script('/static/game_ui_registry.js?v=0.9.1');
     await script('/static/games/liars_dice.js?v=0.1.20');
-    await script('/static/app.js?v=0.9.86');
+    await script('/static/app.js?v=0.9.87');
   })();
   return controllerStartup;
 }

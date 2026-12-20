@@ -22,6 +22,10 @@ CREATE TABLE rooms (
     room_id TEXT PRIMARY KEY,
     game_type TEXT NOT NULL,
     mode TEXT NOT NULL CHECK (mode IN ('human_first', 'ai_first')),
+    match_mode TEXT NOT NULL DEFAULT 'human_ai'
+        CHECK (match_mode IN ('human_ai', 'ai_vs_ai')),
+    difficulty TEXT NOT NULL DEFAULT 'casual'
+        CHECK (difficulty IN ('casual', 'advanced', 'expert', 'extreme')),
     board_state TEXT NOT NULL,
     turn TEXT NOT NULL CHECK (turn IN ('human', 'ai')),
     current_player_id TEXT,
@@ -247,6 +251,20 @@ def init_db() -> None:
         for column in ("npc_unattended_turns", "npc_turn_actions"):
             if column not in room_columns:
                 conn.execute(f"ALTER TABLE rooms ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+        if "match_mode" not in room_columns:
+            conn.execute(
+                """
+                ALTER TABLE rooms ADD COLUMN match_mode TEXT NOT NULL
+                DEFAULT 'human_ai' CHECK (match_mode IN ('human_ai', 'ai_vs_ai'))
+                """
+            )
+        if "difficulty" not in room_columns:
+            conn.execute(
+                """
+                ALTER TABLE rooms ADD COLUMN difficulty TEXT NOT NULL
+                DEFAULT 'casual' CHECK (difficulty IN ('casual', 'advanced', 'expert', 'extreme'))
+                """
+            )
         if "preserved" not in room_columns:
             conn.execute(
                 """
