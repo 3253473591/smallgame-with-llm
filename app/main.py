@@ -107,10 +107,11 @@ from .notifications import (
     notification_inbox_state,
     unread_state,
 )
-from .npc_personas import PersonaConfigError, resolve_avatar_file, select_personas
+from .npc_personas import PersonaConfigError, get_persona, resolve_avatar_file, select_personas
 from .npc_providers import npc_provider_capabilities
 from .npc_scheduler import NpcTurnScheduler, is_system_npc_turn
 from .shared_ai import router as shared_ai_router
+from . import shared_ai
 from .draw_guess_routes import router as draw_guess_router
 from .windows_paint import router as windows_paint_router
 
@@ -1257,6 +1258,16 @@ async def human_whoami(request: Request):
         "identity_label": f"{human_name} · {len(machines)} 只已绑定小机",
         "games": game_catalog(),
         "difficulty": difficulty_catalog(),
+        "ai_roster": [
+            {
+                "id": p["id"],
+                "persona_id": f"shared-{p['id']}",
+                "name": p["name"],
+                "model": p.get("model", ""),
+                "provider": p.get("provider", ""),
+            }
+            for p in shared_ai.configured_api_players()
+        ] if shared_ai.shared_enabled() else [],
         "npc_provider": npc_provider_capabilities(),
         "wallet": get_wallet("human", human_player_id),
         **notification_state,
@@ -1365,6 +1376,35 @@ async def human_create(request: Request, body: CreateRoomBody):
         raise DuelError(str(exc)) from exc
     allowed_counts = game.resolved_allowed_player_counts()
 
+    explicit_persona_ids = list(dict.fromkeys(body.npc_persona_ids or []))
+
+    def _resolve_npc_personas(needed_count: int) -> list:
+        chosen = []
+        chosen_ids: set[str] = set()
+        for pid in explicit_persona_ids[:needed_count]:
+            try:
+                persona = get_persona(pid)
+            except PersonaConfigError as exc:
+                raise DuelError(str(exc), 400) from exc
+            if persona.id not in chosen_ids:
+                chosen.append(persona)
+                chosen_ids.add(persona.id)
+        remaining = needed_count - len(chosen)
+        if remaining > 0:
+            try:
+                pool = select_personas(needed_count)
+            except PersonaConfigError as exc:
+                raise DuelError(str(exc), 503) from exc
+            for persona in pool:
+                if persona.id not in chosen_ids:
+                    chosen.append(persona)
+                    chosen_ids.add(persona.id)
+                if len(chosen) >= needed_count:
+                    break
+            if len(chosen) < needed_count:
+                raise DuelError("可用 AI 角色数量不足，请启用更多 AI 选手", 503)
+        return chosen
+
     if resolved_match_mode == "ai_vs_ai":
         if body.stake > 0:
             raise DuelError("AI 对弈仅支持娱乐局（筹码为 0）")
@@ -1381,10 +1421,7 @@ async def human_create(request: Request, body: CreateRoomBody):
                 raise DuelError(
                     f"AI 对弈当前不可用：{capability['reason']}", 503
                 )
-        try:
-            personas = select_personas(target_count)
-        except PersonaConfigError as exc:
-            raise DuelError(str(exc), 503) from exc
+        personas = _resolve_npc_personas(target_count)
         npc_participants = [
             {
                 "player_id": f"npc:{persona.id}",
@@ -1428,15 +1465,19 @@ async def human_create(request: Request, body: CreateRoomBody):
     legacy_selected_ai = body.ai_player or body.opponent_id
     if not selected_ais and legacy_selected_ai is not None:
         selected_ais = [legacy_selected_ai]
-    direct_npc_duel = body.fill_with_npcs and body.ai_players == [] and legacy_selected_ai is None
+    direct_npc_duel = (
+        (body.fill_with_npcs or bool(explicit_persona_ids))
+        and body.ai_players == []
+        and legacy_selected_ai is None
+    )
     if not selected_ais and not direct_npc_duel:
-        raise DuelError("开新对局需要先选择一只已绑定小机")
+        raise DuelError("开新对局需要先选择一只已绑定小机或 AI 选手")
     machines = _trusted_bound_ais(request)
     allowed_ais = {machine["id"] for machine in machines}
     if any(selected_ai not in allowed_ais for selected_ai in selected_ais):
         raise DuelError("所选小机不在当前账号的绑定清单中", 403)
     target_count = body.target_player_count or (
-        game.resolved_recommended_players() if direct_npc_duel else (1 + len(selected_ais))
+        game.resolved_recommended_players() if direct_npc_duel else (1 + len(selected_ais) + len(explicit_persona_ids))
     )
     if allowed_counts == (2,) and not direct_npc_duel:
         if target_count != 2 or body.fill_with_npcs:
@@ -1449,8 +1490,8 @@ async def human_create(request: Request, body: CreateRoomBody):
         raise DuelError("所选小机数量超过目标桌型座位")
     team_setup = body.game_type == "liars_dice" and liars_dice_setup.manual_teams(normalize_game_options(game, body.game_options, body.stake))
     npc_count = 0 if team_setup else target_count - 1 - len(selected_ais)
-    if npc_count and not body.fill_with_npcs:
-        raise DuelError("仍有空座；请选择更多绑定小机或启用 NPC 补齐")
+    if npc_count and not body.fill_with_npcs and len(explicit_persona_ids) < npc_count:
+        raise DuelError("仍有空座；请选择更多对手或启用 NPC 补齐")
     if npc_count > 4:
         raise DuelError("每局最多补入 4 名 NPC")
     if npc_count and not game.supports_npcs:
@@ -1461,12 +1502,7 @@ async def human_create(request: Request, body: CreateRoomBody):
             raise DuelError(
                 f"NPC 补位当前不可用：{capability['reason']}", 503
             )
-    personas = []
-    if npc_count:
-        try:
-            personas = select_personas(npc_count)
-        except PersonaConfigError as exc:
-            raise DuelError(str(exc), 503) from exc
+    personas = _resolve_npc_personas(npc_count) if npc_count else []
     npc_participants = [
         {
             "player_id": f"npc:{persona.id}",

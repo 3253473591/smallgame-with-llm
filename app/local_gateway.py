@@ -100,7 +100,10 @@ def _canonical_body(path: str, method: str, raw: bytes) -> tuple[bytes, dict[str
                 value.pop("ai_player", None)
                 value.pop("ai_players", None)
             elif (
-                value.get("fill_with_npcs") is True
+                (
+                    value.get("fill_with_npcs") is True
+                    or (isinstance(value.get("npc_persona_ids"), list) and len(value["npc_persona_ids"]) > 0)
+                )
                 and value.get("ai_players") == []
                 and not value.get("ai_player")
                 and not value.get("opponent_id")
@@ -123,7 +126,8 @@ def _needs_external_npc_provider(payload: dict[str, Any] | None, *, mcp: bool) -
     if not payload or (mcp and payload.get("action") != "new"):
         return False
     is_ai_vs_ai = not mcp and payload.get("match_mode") == "ai_vs_ai"
-    if not is_ai_vs_ai and payload.get("fill_with_npcs") is not True:
+    has_explicit_npcs = not mcp and isinstance(payload.get("npc_persona_ids"), list) and len(payload["npc_persona_ids"]) > 0
+    if not is_ai_vs_ai and not has_explicit_npcs and payload.get("fill_with_npcs") is not True:
         return False
     game_type = payload.get("game_type")
     if not isinstance(game_type, str):

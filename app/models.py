@@ -14,6 +14,7 @@ class CreateRoomBody(StrictBody):
     opponent_id: str | None = Field(default=None, min_length=1, max_length=80)
     ai_player: str | None = Field(default=None, min_length=1, max_length=80)
     ai_players: list[str] | None = Field(default=None, max_length=5)
+    npc_persona_ids: list[str] | None = Field(default=None, max_length=6)
     game_type: str = Field(min_length=1, max_length=40)
     mode: Literal["human_first", "ai_first", "random"] = "human_first"
     match_mode: Literal["human_ai", "ai_vs_ai"] = "human_ai"

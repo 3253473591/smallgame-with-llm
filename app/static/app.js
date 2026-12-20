@@ -1352,15 +1352,33 @@ async function deleteRoom(summary) {
   }
 }
 
+function availableOpponents({includeBoundMachines = true} = {}) {
+  const apiModels = (identity && Array.isArray(identity.ai_roster) ? identity.ai_roster : []).map((item) => ({
+    id: `npc:${item.persona_id}`,
+    personaId: item.persona_id,
+    name: item.model ? `${item.name}（${item.model}）` : item.name,
+    shortName: item.name,
+    kind: "api_ai",
+  }));
+  const machines = includeBoundMachines && identity && Array.isArray(identity.machines)
+    ? identity.machines.map((m) => ({
+      id: m.id,
+      name: m.name,
+      shortName: m.name,
+      kind: "bound_machine",
+    }))
+    : [];
+  return [...apiModels, ...machines];
+}
+
 function selectedParticipantIds() {
-  if ($("aiPlayer").closest(".participant-picker").dataset.selectionMode !== "multiple") {
+  const picker = $("aiPlayer").closest(".participant-picker");
+  if (picker.dataset.selectionMode !== "multiple") {
     return [$("aiPlayer").value].filter(Boolean);
   }
-  const machines = identity && Array.isArray(identity.machines)
-    ? identity.machines
-    : [];
-  return machines
-    .map((machine) => machine.id)
+  const pool = availableOpponents({includeBoundMachines: selectedMatchMode() !== "ai_vs_ai"});
+  return pool
+    .map((item) => item.id)
     .filter((playerId) => selectedMachineIds.has(playerId));
 }
 
@@ -1393,9 +1411,11 @@ function toggleMachineSelection(playerId) {
   if (selectedMachineIds.has(playerId)) {
     selectedMachineIds.delete(playerId);
   } else {
-    const maximum = selectedTargetPlayerCount() - 1;
+    const maximum = selectedMatchMode() === "ai_vs_ai"
+      ? selectedTargetPlayerCount()
+      : selectedTargetPlayerCount() - 1;
     if (selectedMachineIds.size >= maximum) {
-      showNotice(`当前桌型最多选择 ${maximum} 位小机。`, true);
+      showNotice(`当前桌型最多选择 ${maximum} 位对手。`, true);
       return;
     }
     selectedMachineIds.add(playerId);
@@ -1406,16 +1426,17 @@ function toggleMachineSelection(playerId) {
 
 function renderMachineMultiPicker(focusPlayerId = null) {
   const menu = $("aiMultiMenu");
-  const machines = identity && Array.isArray(identity.machines)
-    ? identity.machines
-    : [];
-  const selected = machines.filter((machine) => selectedMachineIds.has(machine.id));
-  const summary = machinePickerSummary(selected);
+  const isAiVsAi = selectedMatchMode() === "ai_vs_ai";
+  const pool = availableOpponents({includeBoundMachines: !isAiVsAi});
+  const selected = pool.filter((item) => selectedMachineIds.has(item.id));
+  const summary = selected.length
+    ? machinePickerSummary(selected)
+    : (isAiVsAi ? "留空则自动随机安排已配置 AI" : "请选择对手");
   $("aiMultiSummary").textContent = summary;
   $("aiMultiTrigger").title = summary;
-  $("aiMultiTrigger").disabled = machines.length === 0;
+  $("aiMultiTrigger").disabled = pool.length === 0;
   menu.replaceChildren();
-  machines.forEach((machine) => {
+  pool.forEach((machine) => {
     const option = document.createElement("button");
     option.type = "button";
     option.className = "ai-multi-option";
@@ -1917,12 +1938,16 @@ function configureParticipantPicker() {
         ? "部署者尚未配置 NPC 通道"
         : (localNpcStrategy ? "本游戏 NPC 使用本地规则策略" : (isAiVsAi ? "AI 对弈全席由 AI 自动接管" : "每桌最多补入 4 名 NPC")));
   }
-  picker.classList.toggle("hidden", isAiVsAi);
-  picker.dataset.selectionMode = multiplayer ? "multiple" : "single";
-  $("aiSingleField").classList.toggle("hidden", isAiVsAi || multiplayer);
-  $("aiMultiField").classList.toggle("hidden", isAiVsAi || !multiplayer);
-  if (multiplayer && !isAiVsAi) {
-    const allowedIds = new Set(selectedParticipantIds().slice(0, selectedTargetPlayerCount() - 1));
+  const showAiVsAiPicker = isAiVsAi && availableOpponents({includeBoundMachines: false}).length > 0;
+  const useMulti = multiplayer || showAiVsAiPicker;
+  picker.classList.toggle("hidden", isAiVsAi && !showAiVsAiPicker);
+  picker.dataset.selectionMode = useMulti ? "multiple" : "single";
+  $("aiSingleField").classList.toggle("hidden", useMulti || isAiVsAi);
+  $("aiMultiField").classList.toggle("hidden", !useMulti);
+  if (useMulti) {
+    const maxAllowed = isAiVsAi ? selectedTargetPlayerCount() : selectedTargetPlayerCount() - 1;
+    const validIds = new Set(availableOpponents({includeBoundMachines: !isAiVsAi}).map((o) => o.id));
+    const allowedIds = new Set(selectedParticipantIds().filter((id) => validIds.has(id)).slice(0, maxAllowed));
     [...selectedMachineIds].forEach((playerId) => {
       if (!allowedIds.has(playerId)) selectedMachineIds.delete(playerId);
     });
@@ -1953,8 +1978,10 @@ function updateCreateButtonState() {
     return ready;
   }
   const rawSelected = selectedParticipantIds();
+  const explicitNpcIds = rawSelected.filter((id) => id.startsWith("npc:"));
   const directNpc = rawSelected.length === 1 && rawSelected[0] === "__npc__";
-  const selectedMachineCount = directNpc ? 0 : rawSelected.filter((id) => id !== "__npc__").length;
+  const selectedMachineCount = directNpc ? 0 : rawSelected.filter((id) => id !== "__npc__" && !id.startsWith("npc:")).length;
+  const totalSelectedOpponents = selectedMachineCount + explicitNpcIds.length;
   const npcCount = targetCount - 1 - selectedMachineCount;
   const fillWithNpcs = selectedFillWithNpcs();
   const stakeValue = Number($("stake").value);
@@ -1963,11 +1990,11 @@ function updateCreateButtonState() {
     identity
     && selectedGameType($("gameType"))
     && $("mode").value
-    && (directNpc ? (supportsNpcs && npcAvailable) : selectedMachineCount >= 1)
+    && ((directNpc || explicitNpcIds.length > 0) ? (supportsNpcs && npcAvailable) : totalSelectedOpponents >= 1)
     && allowedPlayerCounts.includes(targetCount)
     && npcCount >= 0
     && npcCount <= 4
-    && (selectedGameOptions($("gameType"))?.random_teams === false || npcCount === 0 || (fillWithNpcs && supportsNpcs && npcAvailable))
+    && (selectedGameOptions($("gameType"))?.random_teams === false || npcCount === 0 || explicitNpcIds.length >= npcCount || (fillWithNpcs && supportsNpcs && npcAvailable))
     && validStake
   );
   $("createButton").disabled = !ready;
@@ -1990,35 +2017,44 @@ function syncMachinePicker(machines) {
     renderCreateSeatPreview();
     return;
   }
-  if (machines.length > 1) {
-    const prompt = document.createElement("option");
-    prompt.value = "";
-    prompt.textContent = "请选择对手";
-    select.appendChild(prompt);
+  const apiModels = availableOpponents({includeBoundMachines: false});
+  if (apiModels.length) {
+    const apiGroup = document.createElement("optgroup");
+    apiGroup.label = "已配置的 AI 模型（直接对弈）";
+    apiModels.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name;
+      apiGroup.appendChild(option);
+    });
+    select.appendChild(apiGroup);
   }
+  const otherGroup = document.createElement("optgroup");
+  otherGroup.label = "内置 NPC / MCP 客户端";
+  const npcOption = document.createElement("option");
+  npcOption.value = "__npc__";
+  npcOption.textContent = "内置 AI 陪玩（随机角色）";
+  otherGroup.appendChild(npcOption);
   machines.forEach((machine) => {
     const option = document.createElement("option");
     option.value = machine.id;
     option.textContent = machine.name;
-    select.appendChild(option);
+    otherGroup.appendChild(option);
   });
-  const npcOption = document.createElement("option");
-  npcOption.value = "__npc__";
-  npcOption.textContent = "内置 AI 陪玩（自动出招）";
-  select.appendChild(npcOption);
+  select.appendChild(otherGroup);
   // 单机时只有一个 option，保持可见可读；原生 disabled 在部分移动端会显示为空。
   select.disabled = false;
-  select.dataset.locked = machines.length === 1 ? "true" : "false";
-  if (machines.length === 1) select.value = machines[0].id;
+  select.dataset.locked = (machines.length === 1 && apiModels.length === 0) ? "true" : "false";
+  if (apiModels.length) select.value = apiModels[0].id;
+  else if (machines.length === 1) select.value = machines[0].id;
   configureParticipantPicker();
   machineSelectionChanged();
 }
 
 function selectedMachinesForCreate() {
   const selectedIds = selectedParticipantIds();
-  return identity
-    ? identity.machines.filter((item) => selectedIds.includes(item.id))
-    : [];
+  return availableOpponents({includeBoundMachines: selectedMatchMode() !== "ai_vs_ai"})
+    .filter((item) => selectedIds.includes(item.id));
 }
 
 function chipBalanceText(balance) {
@@ -2045,7 +2081,7 @@ function renderSeatPreview(machines) {
   const fill = selectedFillWithNpcs();
   const seats = matchMode === "ai_vs_ai"
     ? Array.from({length: targetCount}, (_, idx) => ({
-      label: `AI 席位 ${idx + 1}`,
+      label: machines[idx]?.shortName || `AI 席位 ${idx + 1}`,
       kind: `AI · ${diffLabel}`,
     }))
     : (() => {
@@ -2057,11 +2093,13 @@ function renderSeatPreview(machines) {
           balance: identity.wallet && identity.wallet.balance,
         },
         ...machines.map((machine) => ({
-          label: machine.name,
-          kind: "小机",
-          balance: selectedMachineWallets.has(machine.id)
-            ? selectedMachineWallets.get(machine.id)?.balance
-            : "…",
+          label: machine.shortName || machine.name,
+          kind: machine.kind === "api_ai" ? `AI · ${diffLabel}` : "小机",
+          balance: machine.kind === "api_ai"
+            ? undefined
+            : (selectedMachineWallets.has(machine.id)
+              ? selectedMachineWallets.get(machine.id)?.balance
+              : "…"),
         })),
         ...Array.from({length: npcCount}, () => ({
           label: fill ? `内置 AI（${diffLabel}）` : "空位",
@@ -2099,7 +2137,7 @@ async function machineSelectionChanged() {
   const requestNumber = ++machineWalletRequest;
   renderCreateSeatPreview();
   const missingIds = selectedIds.filter(
-    (playerId) => !selectedMachineWallets.has(playerId)
+    (playerId) => playerId !== "__npc__" && !playerId.startsWith("npc:") && !selectedMachineWallets.has(playerId)
   );
   if (!missingIds.length) return;
   const results = await Promise.all(missingIds.map(async (playerId) => {
@@ -2208,8 +2246,16 @@ async function createRoom() {
   const matchMode = selectedMatchMode();
   const difficulty = selectedDifficulty();
   const rawParticipantIds = selectedParticipantIds();
-  const directNpc = matchMode === "human_ai" && rawParticipantIds.length === 1 && rawParticipantIds[0] === "__npc__";
-  const participantIds = directNpc ? [] : rawParticipantIds.filter((id) => id !== "__npc__");
+  const npcPersonaIds = rawParticipantIds
+    .filter((id) => id.startsWith("npc:"))
+    .map((id) => id.slice(4));
+  const directNpc = matchMode === "human_ai" && (
+    (rawParticipantIds.length === 1 && rawParticipantIds[0] === "__npc__")
+    || (npcPersonaIds.length > 0 && rawParticipantIds.every((id) => id.startsWith("npc:")))
+  );
+  const participantIds = directNpc
+    ? []
+    : rawParticipantIds.filter((id) => id !== "__npc__" && !id.startsWith("npc:"));
   const aiPlayer = participantIds[0] || null;
   const stake = matchMode === "ai_vs_ai" ? 0 : Number($("stake").value);
   const payload = {
@@ -2220,8 +2266,11 @@ async function createRoom() {
     difficulty,
     stake,
     target_player_count: selectedTargetPlayerCount(),
-    fill_with_npcs: selectedFillWithNpcs(),
+    fill_with_npcs: selectedFillWithNpcs() || npcPersonaIds.length > 0,
   };
+  if (npcPersonaIds.length > 0) {
+    payload.npc_persona_ids = npcPersonaIds;
+  }
   if (matchMode === "human_ai") {
     payload.ai_players = participantIds;
     if (aiPlayer) payload.ai_player = aiPlayer;

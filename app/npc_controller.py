@@ -630,28 +630,53 @@ async def run_current_npc_turn(
             fail_npc_decision(ticket, str(exc))
             raise
     elif game.uses_local_npc_strategy:
-        try:
-            actor_copy = deepcopy(actor)
-            participants = deepcopy(room["participants"])
-            state = deepcopy(room["board_state"])
-            difficulty = room.get("difficulty") or "casual"
-            chooser = game.choose_local_npc_action
-            params = inspect.signature(chooser).parameters
-            if "difficulty" in params:
-                action = chooser(state, actor_copy, participants, difficulty=difficulty)
-            else:
-                action = chooser(state, actor_copy, participants)
-            if (
-                not isinstance(action, dict)
-                or action not in legal_actions
-                or not legal_actions
-            ):
-                raise ValueError("本地 NPC 策略必须选择权威 legal_actions 中的动作")
-            selected = ProviderDecision(_action_id(action), None)
-            source = "local"
-        except Exception as exc:
-            fail_npc_decision(ticket, str(exc))
-            raise
+        # When the user explicitly chose a configured LLM model (shared-*),
+        # let that model play and chat in character, falling back seamlessly to
+        # the local strategy if the provider is unavailable or errors out.
+        active_provider = provider or get_npc_provider()
+        prefer_llm = (
+            str(actor.get("npc_persona_id") or "").startswith("shared-")
+            and active_provider.available
+            and len(legal_actions) > 1
+            and not ticket.stale_recovery
+        )
+        if prefer_llm:
+            try:
+                request, action_map = _decision_request(
+                    room, npc_player_id, legal_actions
+                )
+                candidate = await active_provider.decide(request)
+                if candidate.action_id in action_map:
+                    selected = candidate
+                    source = active_provider.name
+            except asyncio.CancelledError:
+                fail_npc_decision(ticket, "NPC decision cancelled")
+                raise
+            except Exception:
+                selected = None
+        if selected is None:
+            try:
+                actor_copy = deepcopy(actor)
+                participants = deepcopy(room["participants"])
+                state = deepcopy(room["board_state"])
+                difficulty = room.get("difficulty") or "casual"
+                chooser = game.choose_local_npc_action
+                params = inspect.signature(chooser).parameters
+                if "difficulty" in params:
+                    action = chooser(state, actor_copy, participants, difficulty=difficulty)
+                else:
+                    action = chooser(state, actor_copy, participants)
+                if (
+                    not isinstance(action, dict)
+                    or action not in legal_actions
+                    or not legal_actions
+                ):
+                    raise ValueError("本地 NPC 策略必须选择权威 legal_actions 中的动作")
+                selected = ProviderDecision(_action_id(action), None)
+                source = "local"
+            except Exception as exc:
+                fail_npc_decision(ticket, str(exc))
+                raise
     elif len(legal_actions) == 1:
         forced_id = next(iter(action_map))
         selected = ProviderDecision(forced_id, None)
