@@ -10,6 +10,7 @@ import importlib
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -632,14 +633,14 @@ def codex_mcp_toml(
     return "\n".join(lines)
 
 
-def wait_until_healthy(process: subprocess.Popen, url: str, timeout: float = 30.0) -> None:
+def wait_until_healthy(process: subprocess.Popen, url: str, timeout: float = 30.0, health_path: str = "/health") -> None:
     deadline = time.monotonic() + timeout
     last_error = "尚未响应"
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise LocalSetupError(f"本地 gateway 提前退出，退出码 {process.returncode}")
         try:
-            with urllib.request.urlopen(f"{url}/health", timeout=1) as response:
+            with urllib.request.urlopen(f"{url}{health_path}", timeout=1) as response:
                 if response.status == 200:
                     return
         except (OSError, urllib.error.URLError) as exc:
@@ -648,16 +649,28 @@ def wait_until_healthy(process: subprocess.Popen, url: str, timeout: float = 30.
     raise LocalSetupError(f"本地 gateway 在 {timeout:g} 秒内未就绪：{last_error}")
 
 
+def stop_web_process(process: subprocess.Popen | None) -> None:
+    if process is not None and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
 def run_web(
     python: Path, port: int, env: dict[str, str], open_browser: bool
 ) -> int:
     frontend = PROJECT_ROOT / "frontend"
+    draw_guess = PROJECT_ROOT / "draw_guess"
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if npm is None:
         raise LocalSetupError("启动 React 前端需要 Node.js 和 npm")
     try:
-        if not (frontend / "node_modules" / ".package-lock.json").is_file():
-            subprocess.run([npm, "ci"], cwd=frontend, env=env, check=True)
+        for package in (frontend, draw_guess):
+            if not (package / "node_modules" / ".package-lock.json").is_file():
+                subprocess.run([npm, "ci"], cwd=package, env=env, check=True)
         subprocess.run([npm, "run", "build"], cwd=frontend, env=env, check=True)
     except subprocess.CalledProcessError as exc:
         raise LocalSetupError("React 前端安装或构建失败，请检查 npm 输出") from exc
@@ -666,15 +679,31 @@ def run_web(
     _print_console(f"浏览器地址：{url}/")
     _print_console("MCP 配置：")
     _print_console(json.dumps(mcp_config(python, env), ensure_ascii=False, indent=2))
-    process = subprocess.Popen(
-        [
-            str(python), "-m", "uvicorn", "app.local_gateway:app",
-            "--host", "127.0.0.1", "--port", str(port), "--workers", "1",
-        ],
-        cwd=PROJECT_ROOT,
-        env=env,
-    )
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        ai_port = reservation.getsockname()[1]
+    env = dict(env)
+    env["DUEL_DRAW_GUESS_BASE_URL"] = f"http://127.0.0.1:{ai_port}"
+    env["DUEL_SHARED_AI_ENABLED"] = "1"
+    env.setdefault("DUEL_NPC_PROVIDER", "shared_ai")
+    env["DRAW_GUESS_DATA_DIR"] = str(draw_guess / ".local")
+    ai_env = {**env, "PORT": str(ai_port)}
+    ai_process = None
+    process = None
     try:
+        ai_process = subprocess.Popen(
+            [env["DUEL_NODE_BINARY"], "--env-file-if-exists=.env", "server.mjs"],
+            cwd=draw_guess, env=ai_env,
+        )
+        wait_until_healthy(ai_process, env["DUEL_DRAW_GUESS_BASE_URL"], health_path="/api/health")
+        process = subprocess.Popen(
+            [
+                str(python), "-m", "uvicorn", "app.local_gateway:app",
+                "--host", "127.0.0.1", "--port", str(port), "--workers", "1",
+            ],
+            cwd=PROJECT_ROOT,
+            env=env,
+        )
         wait_until_healthy(process, url)
         if open_browser:
             webbrowser.open(f"{url}/")
@@ -682,13 +711,8 @@ def run_web(
     except KeyboardInterrupt:
         return 130
     finally:
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+        stop_web_process(process)
+        stop_web_process(ai_process)
 
 
 def parse_args() -> argparse.Namespace:

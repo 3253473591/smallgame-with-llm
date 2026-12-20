@@ -71,6 +71,15 @@ def local_bound_ais() -> list[dict[str, str]]:
         {"id": LOCAL_CODEX_AI_ID, "name": LOCAL_CODEX_AI_NAME},
         {"id": LOCAL_ANTIGRAVITY_AI_ID, "name": LOCAL_ANTIGRAVITY_AI_NAME},
     ]
+    from . import shared_ai
+    if shared_ai.shared_enabled():
+        configured = [
+            {"id": item["id"], "name": item["name"]}
+            for item in shared_ai.roster().get("players", [])
+            if item.get("provider") == "mcp" and item.get("enabled")
+            and _AI_ID_PATTERN.fullmatch(item.get("id", ""))
+        ]
+        presets = configured + presets
     seen: set[str] = set()
     result: list[dict[str, str]] = []
     for item in [*presets, *_parse_extra_ais(os.getenv("DUEL_LOCAL_EXTRA_AIS", ""))]:

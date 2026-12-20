@@ -161,15 +161,18 @@ def _decorate(room: dict) -> dict:
     ))
     settlement_deltas = (result.get("result") or {}).get("settlement_deltas", {})
     avatar_urls: dict[str, str | None] = {}
+    characters: dict[str, str | None] = {}
     if any(
         item.get("participant_kind") == "system_npc"
         for item in result["participants"]
     ):
         try:
+            personas = load_personas()
             avatar_urls = {
                 persona.id: persona.public_identity()["avatar_url"]
-                for persona in load_personas()
+                for persona in personas
             }
+            characters = {persona.id: persona.character_id for persona in personas if persona.character_id}
         except PersonaConfigError:
             # Existing rooms remain readable if an administrator temporarily
             # removes or repairs the external persona/avatar inventory.
@@ -186,6 +189,9 @@ def _decorate(room: dict) -> dict:
         participant["avatar_url"] = (
             avatar_urls.get(participant.get("npc_persona_id")) if is_npc else None
         )
+        character = characters.get(participant.get("npc_persona_id"))
+        if character:
+            participant["character_id"] = character
         participant["settlement_delta"] = settlement_deltas.get(
             participant["player_id"]
         )

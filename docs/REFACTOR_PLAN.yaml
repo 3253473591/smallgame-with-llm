@@ -119,6 +119,8 @@ phases:
           - 现有参考项目源码复制完成，后续逐步迁移现有游戏界面
       - id: P0-02
         status: complete
+        commit: 774b433
+        publish_status: ready_for_push
         title: 删除联机功能
         depends_on: [P0-01]
         scope:
@@ -135,7 +137,7 @@ phases:
           - Chrome Playwright 验证页面无联机入口且本地人机对局可以创建
           - 保留旧联机数据结构与历史测试数据构造助手供旧记录兼容；其服务入口及自动超时接管调度已移除
       - id: P0-03
-        status: pending
+        status: complete
         title: 统一 AI 接口与角色系统
         scope:
           - 迁移已有 API Key、Base URL、模型 ID、OpenRouter 统一 Key、思考强度与超时配置
@@ -146,6 +148,13 @@ phases:
           - 用户可沿用已有配置和角色资源，无需重新填写密钥
           - 同一角色能参与各类游戏，缺少 Live2D Core 或模型时能使用立绘或其他降级展示
           - 新配置迁移可重试，旧配置、词库、录像和数据库得到保留
+        verification:
+          - 已从 reference 导入本机原有 AI 配置与模型资源，迁移 327 个文件和原有 SQLite 对局库
+          - Chrome Playwright 验证 12 个原有 AI 选手、公开接口不返回密钥以及 Live2D 实时渲染
+          - 本地模拟 OpenAI 兼容模型验证完整 NPC 共享 Provider 决策调用，无付费 API 调用
+          - 共享 AI 单元测试 2 项、现有 NPC Provider 14 项、本地 MCP 9 项测试通过
+          - Draw & Guess 原测试套件 181 项通过、3 项跳过、0 项失败
+          - Node.js Provider 作为暂时内部运行组件复用完整原有 API 适配，FastAPI 提供统一入口
       - id: P0-04
         status: pending
         title: 迁移 CedarDuet 全部现有游戏至 React

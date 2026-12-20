@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getCatalog, getIdentity } from './api';
+import { AiSettings } from './ai-settings';
 import type { Catalog, Game, GameCategoryId, Identity, RoomSummary } from './types';
 import './styles.css';
 
@@ -50,6 +51,7 @@ function RecentRoom({ room, catalog }: { room: RoomSummary; catalog: Catalog }) 
 }
 
 function App() {
+  const [settings, setSettings] = useState(new URLSearchParams(location.search).get('view') === 'ai');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [category, setCategory] = useState<GameCategoryId | 'all'>('all');
@@ -87,16 +89,17 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="/"><span className="brand-icon">S</span><span>SmallGame<small>with LLM</small></span></a>
         <nav aria-label="游戏分类" className="category-nav">
-          <button className={category === 'all' ? 'selected' : ''} onClick={() => setCategory('all')}>
+          <button className={!settings && category === 'all' ? 'selected' : ''} onClick={() => {setSettings(false); setCategory('all');}}>
             <span className="nav-icon">▦</span>全部游戏<span className="nav-count">{catalog?.games.length ?? ''}</span>
           </button>
           {catalog?.categories.map((item) => (
-            <button key={item.id} className={category === item.id ? 'selected' : ''}
-              onClick={() => setCategory(item.id)}>
+            <button key={item.id} className={!settings && category === item.id ? 'selected' : ''}
+              onClick={() => {setSettings(false); setCategory(item.id);}}>
               <span className="nav-icon">{marks[item.id]}</span>{item.label}
               <span className="nav-count">{catalog.games.filter((game) => game.category === item.id).length}</span>
             </button>
           ))}
+          <button className={settings ? 'selected' : ''} onClick={() => setSettings(true)}><span className="nav-icon">✦</span>AI 角色与设置</button>
         </nav>
         <div className="sidebar-bottom">
           <a href="/chips"><span className="nav-icon">◈</span>筹码与成就</a>
@@ -112,6 +115,7 @@ function App() {
           </div>
         </header>
         <div className="content">
+          {settings ? <AiSettings /> : <>
           <section className="intro">
             <div><h1>今天想玩什么？</h1><p>挑选一款游戏，和 AI 一起享受对局。</p></div>
             <div className="intro-art" aria-hidden="true"><span>♞</span><span>⚄</span><span>♠</span></div>
@@ -130,6 +134,7 @@ function App() {
             <div className="section-heading"><h2>最近对局</h2><a href="/legacy">全部记录 →</a></div>
             <div className="recent-list">{recent.map((room) => <RecentRoom key={room.room_id} room={room} catalog={catalog} />)}</div>
           </section>}
+          </>}
         </div>
       </main>
     </div>

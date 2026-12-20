@@ -107,6 +107,7 @@ from .notifications import (
 from .npc_personas import PersonaConfigError, resolve_avatar_file, select_personas
 from .npc_providers import npc_provider_capabilities
 from .npc_scheduler import NpcTurnScheduler, is_system_npc_turn
+from .shared_ai import router as shared_ai_router
 
 ROOT = Path(__file__).resolve().parent
 INDEX_HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
@@ -262,6 +263,7 @@ app.mount(
     StaticFiles(directory=FRONTEND_DIST / "web-assets", check_dir=False),
     name="react-assets",
 )
+app.include_router(shared_ai_router)
 
 
 @app.exception_handler(DuelError)

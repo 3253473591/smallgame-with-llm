@@ -138,3 +138,9 @@ python3 -m uvicorn app.local_gateway:app --host 127.0.0.1 --port 8772
 ```
 
 本项目的身份由本机 gateway 注入，服务仅监听回环地址。原始服务的外部账户及联机邀请入口已经退出本项目的公开接口；本地 MCP 选手、参与确认、筹码与房间继续可用。
+
+## 7. 共享 AI 与角色配置
+
+本地启动脚本同时启动共享 AI Provider。React 大厅的「AI 角色与设置」管理原 AI Draw & Guess 的模型、接入方式、密钥与角色。启动脚本将其本地选手用于支持 API/NPC 的对局。选手设置、既有录制文件和角色模型可通过 `python scripts/import_reference_data.py` 从本机参考仓库导入，已有文件会保留。
+
+目前共享 Provider 复用 Node.js 多厂商接口实现，由 FastAPI 提供同源配置 API。正在进行的游戏规则迁移继续通过 Python 后端集成。

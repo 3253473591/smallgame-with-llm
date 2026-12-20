@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from . import shared_ai
 
 
 DEFAULT_PERSONA_DIR = Path(__file__).resolve().parent / "config" / "npc_personas"
@@ -39,6 +40,9 @@ class NpcPersona:
     display_name: str
     persona: str
     avatar: str | None = None
+    character_id: str | None = None
+    model_url: str | None = None
+    portrait_url: str | None = None
 
     def public_identity(self) -> dict[str, str | None]:
         return {
@@ -46,7 +50,7 @@ class NpcPersona:
             "display_name": self.display_name,
             "avatar_url": (
                 f"/api/npc-avatars/{quote(self.avatar, safe='')}"
-                if self.avatar else None
+                if self.avatar else self.portrait_url
             ),
         }
 
@@ -136,6 +140,19 @@ def load_personas(path: str | Path | None = None) -> list[NpcPersona]:
             raise PersonaConfigError(f"NPC 人设 id 重复：{parsed.id}")
         seen_ids.add(parsed.id)
         personas.append(parsed)
+    if path is None and shared_ai.shared_enabled():
+        data = shared_ai.roster()
+        characters = {character["id"]: character for character in data.get("characters", [])}
+        for player in data.get("players", []):
+            if player.get("provider") == "mcp" or not player.get("id"):
+                continue
+            character = characters.get(player.get("characterId")) or {}
+            personas.append(NpcPersona(
+                id=f"shared-{player['id']}", display_name=player["name"],
+                persona=character.get("personality", "友好自然的本地 AI 陪玩角色。"),
+                character_id=character.get("id"), model_url=character.get("modelUrl"),
+                portrait_url=character.get("portraitUrl"),
+            ))
     return personas
 
 
@@ -155,6 +172,14 @@ def select_personas(
             f"NPC 人设库存不足：需要 {count} 份，当前只有 {len(inventory)} 份"
         )
     chooser = rng or random.SystemRandom()
+    if path is None and shared_ai.shared_enabled():
+        ready_ids = {f"shared-{player['id']}" for player in shared_ai.configured_api_players()}
+        preferred = [persona for persona in inventory if persona.id in ready_ids]
+        fallback = [persona for persona in inventory if not persona.id.startswith("shared-")]
+        if len(preferred) + len(fallback) < count:
+            raise PersonaConfigError("可用的本地 AI 和 NPC 角色数量不足")
+        selected = chooser.sample(preferred, min(count, len(preferred)))
+        return selected + chooser.sample(fallback, count - len(selected))
     return chooser.sample(inventory, count)
 
 

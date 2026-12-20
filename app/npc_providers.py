@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from . import shared_ai
 
 
 GLOBAL_PLAYER_RULES = (
@@ -229,6 +230,39 @@ class NpcProvider:
         }
 
 
+class SharedAiNpcProvider(NpcProvider):
+    name = "shared_ai"
+    max_concurrency = 4
+    unavailable_reason = "请在 AI 设置启用已配置的 API 或 Codex 选手"
+
+    @property
+    def available(self) -> bool:
+        return bool(shared_ai.configured_api_players())
+
+    async def _request(self, request: NpcDecisionRequest | NpcSpeechRequest) -> str:
+        players = shared_ai.configured_api_players()
+        if not players:
+            raise NpcProviderUnavailable(self.unavailable_reason)
+        persona_id = request.persona.get("id", "").removeprefix("shared-")
+        player = next((p for p in players if p["id"] == persona_id), players[0])
+        prompt = "\n\n".join(message["content"] for message in request.messages())
+        content = json.dumps({"playerId": player["id"], "prompt": prompt}, ensure_ascii=False).encode()
+        try:
+            response = await shared_ai.request_provider("POST", "platform-turn", content=content)
+            if response.status_code != 200:
+                raise NpcProviderResponseError("共享 AI 决策失败，请检查该选手设置")
+            result = response.json()["decision"]
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise NpcProviderUnavailable("共享 AI 服务暂时无法连接") from exc
+        return json.dumps(result, ensure_ascii=False)
+
+    async def decide(self, request: NpcDecisionRequest) -> ProviderDecision:
+        return parse_provider_decision(await self._request(request), action_response=request.action_spec is not None)
+
+    async def speak(self, request: NpcSpeechRequest) -> str | None:
+        return parse_provider_speech(await self._request(request))
+
+
 class DisabledNpcProvider(NpcProvider):
     def __init__(self, reason: str = "NPC provider 未配置") -> None:
         self.unavailable_reason = reason
@@ -422,6 +456,8 @@ def _provider_from_environment() -> NpcProvider:
         concurrency = _number("DUEL_NPC_MAX_CONCURRENCY", "4", int, 1, 32)
     except ValueError as exc:
         return DisabledNpcProvider(str(exc))
+    if name == "shared_ai":
+        return SharedAiNpcProvider()
     if name in {"", "disabled"}:
         return DisabledNpcProvider()
     if name == "openai_compatible":

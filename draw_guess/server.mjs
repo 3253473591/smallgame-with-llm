@@ -8,7 +8,7 @@ import {Game} from './lib/game.mjs';
 import {RelayGame} from './lib/relay.mjs';
 import {CATEGORIES,IDIOM_LEVELS,CATEGORY_LEVELS} from './lib/words.mjs';
 import {callModel,detectCodex,DEFAULT_PLAYERS,PRESETS,CONFIG_VERSION,MAX_CONFIGURED_PLAYERS,publicPlayer,buildRequest,migrateConfig,getKey,fetchModelList,sameApiDestination} from './lib/providers.mjs';
-import {CHARACTERS,CHARACTER_MAP,characterPrompt,characterChoice} from './public/characters.mjs';
+import {CHARACTERS,CHARACTER_MAP,characterPrompt,characterChoice,resolveCharacter} from './public/characters.mjs';
 import {modelCatalog} from './lib/model-catalog.mjs';
 import {setSharedOpenRouterKey,hasSharedOpenRouterKey} from './lib/credentials.mjs';
 import {checkKey,checkCapabilities} from './lib/model-checks.mjs';
@@ -33,6 +33,13 @@ config=migrateConfig(config);
 try{setSharedOpenRouterKey(JSON.parse(await readFile(join(LOCAL,'credentials.json'),'utf8')).openrouterApiKey);}catch{}
 await writeFile(join(LOCAL,'config.json'),JSON.stringify(config,null,2),'utf8');
 let codex=await detectCodex();
+async function writePlatformRoster(){
+  const roster={players:config.players.map(publicPlayer),characters:CHARACTERS,avatarAssets,
+    codex:{available:codex.available,loggedIn:codex.loggedIn}};
+  await writeFile(join(LOCAL,'platform-roster.tmp'),JSON.stringify(roster),'utf8');
+  await rename(join(LOCAL,'platform-roster.tmp'),join(LOCAL,'platform-roster.json'));
+}
+await writePlatformRoster();
 let modelChecks={};
 try{modelChecks=JSON.parse(await readFile(join(LOCAL,'model-checks.json'),'utf8'));}catch{}
 let checkWrites=Promise.resolve();
@@ -117,6 +124,7 @@ const server=http.createServer(async(req,res)=>{
       await writeFile(join(LOCAL,'credentials.tmp'),JSON.stringify({openrouterApiKey:data.clear?'':key}),{encoding:'utf8',mode:0o600});
       await rename(join(LOCAL,'credentials.tmp'),join(LOCAL,'credentials.json'));
       setSharedOpenRouterKey(data.clear?'':key);
+      await writePlatformRoster();
       return json(res,{ok:true,hasKey:hasSharedOpenRouterKey(),players:config.players.map(publicPlayer)});
     }
     if(path==='/api/model-list'){
@@ -126,6 +134,18 @@ const server=http.createServer(async(req,res)=>{
       player.apiKey=String(data.apiKey||(sameApiDestination(old,player)?old.apiKey:'')||'').trim();
       if(player.apiKey.length>1000)throw new Error('API Key 过长。');
       return json(res,{models:await fetchModelList(player)});
+    }
+    if(path==='/api/platform-turn'){
+      const player=config.players.find(p=>p.id===data.playerId);
+      if(!player||player.provider==='mcp'||typeof data.prompt!=='string'||data.prompt.length>800000){
+        throw new Error('本地游戏 AI 或决策内容无效。');
+      }
+      const character=resolveCharacter(player);
+      const style=character?'本局角色为「'+character.name+'·'+character.title+'」：'+character.personality+'。角色风格只适用于自然语言发言，行动必须符合游戏规则。\n':'';
+      const controller=new AbortController();res.once('close',()=>controller.abort());
+      const result=await callModel(player,style+data.prompt,null,controller.signal,codex.path,{onDiagnostic});
+      const {elapsed,queueMs,receipt,...decision}=result;
+      return json(res,{decision});
     }
     if(path==='/api/config') {
       if(!Array.isArray(data.players)||data.players.length>MAX_CONFIGURED_PLAYERS||data.players.length<1)throw new Error(`请保留 1–${MAX_CONFIGURED_PLAYERS} 位 AI 配置。`);
@@ -164,6 +184,7 @@ const server=http.createServer(async(req,res)=>{
         return item;
       });
       await writeFile(join(LOCAL,'config.tmp'),JSON.stringify({version:CONFIG_VERSION,players},null,2),'utf8');await rename(join(LOCAL,'config.tmp'),join(LOCAL,'config.json'));config={version:CONFIG_VERSION,players};
+      await writePlatformRoster();
       return json(res,{ok:true,players:players.map(publicPlayer),checks:publicChecks()});
     }
     if(path==='/api/test'){
