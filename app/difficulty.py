@@ -96,7 +96,7 @@ DIFFICULTY_SPECS: dict[str, DifficultySpec] = {
         ),
         temperature=0.0,
         max_tokens_scale=1.25,
-        reasoning_effort="high",
+        reasoning_effort="max",
         search_depth=5,
         mistake_rate=0.0,
         top_k_candidates=1,

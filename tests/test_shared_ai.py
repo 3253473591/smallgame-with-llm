@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -48,8 +49,20 @@ class SharedAiTests(unittest.IsolatedAsyncioTestCase):
             result = await provider.decide(request)
             sent = json.loads(api.await_args.kwargs["content"])
         self.assertEqual(sent["playerId"], "chatgpt")
+        self.assertEqual(sent["reasoningEffort"], "low")
         self.assertEqual(result.action_id, "x")
         self.assertEqual([p["id"] for p in shared_ai.configured_api_players()], ["chatgpt"])
+
+        for difficulty, effort in (("advanced", "medium"), ("expert", "high"), ("extreme", "max")):
+            with self.subTest(difficulty=difficulty), patch.object(
+                shared_ai, "request_provider", new=AsyncMock(return_value=httpx.Response(
+                    200, json={"decision": {"action_id": "x", "message": None}}
+                ))
+            ) as api:
+                await provider.decide(replace(request, difficulty=difficulty))
+                sent = json.loads(api.await_args.kwargs["content"])
+                self.assertEqual(sent["difficulty"], difficulty)
+                self.assertEqual(sent["reasoningEffort"], effort)
 
     async def test_persona_inventory_reuses_enabled_character(self):
         selected = select_personas(1)

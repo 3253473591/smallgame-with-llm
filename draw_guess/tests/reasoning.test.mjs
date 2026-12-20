@@ -3,12 +3,31 @@ import assert from 'node:assert/strict';
 import {buildRequest,callModel,codexEffortArgs,publicPlayer} from '../lib/providers.mjs';
 import {QWEN_BASE,QWEN_MODELS} from '../lib/qwen-models.mjs';
 import {routerModels,codexModels} from '../lib/model-catalog.mjs';
-import {chosenEffort,resolveEffort,effortChoices,validateControls} from '../public/reasoning.mjs';
+import {chosenEffort,resolveEffort,effortChoices,validateControls,difficultyEffort} from '../public/reasoning.mjs';
 import {checkKey} from '../lib/model-checks.mjs';
 import {sameSetup,matchingModels} from '../public/model-picker.mjs';
 import {seatPresentation} from '../public/seat-presentation.mjs';
 const p={id:'ds',provider:'compatible',baseUrl:QWEN_BASE,model:'deepseek-v4.1-flash',apiKey:'secret-fixture'};
 const router={source:'openrouter',reasoning:{mandatory:true,supported_efforts:['low','medium','high','max']}};
+test('platform decisions apply room effort without changing the saved drawing player',async t=>{
+ const player={...p,baseUrl:'https://openrouter.ai/api/v1',model:'openai/test',reasoningEffort:'high'};
+ const sent=[];
+ t.mock.method(globalThis,'fetch',async(_url,options)=>{
+   sent.push(JSON.parse(options.body));
+   return new Response(JSON.stringify({choices:[{message:{content:'{"action_id":"x"}'}}]}));
+ });
+ for(const requestedEffort of ['low','medium','high','max']){
+   const result=await callModel(player,'JSON',null,null,null,{modelProfile:router,requestedEffort});
+   assert.equal(result.action_id,'x');
+   assert.equal(result.receipt.reasoningEffort,requestedEffort);
+ }
+ assert.deepEqual(sent.map(body=>body.reasoning.effort),['low','medium','high','max']);
+ assert.equal(player.reasoningEffort,'high');
+ assert.equal(difficultyEffort({reasoning:{mandatory:false,supported_efforts:['high']}},'low'),'none');
+ assert.equal(difficultyEffort({reasoning:{mandatory:true,supported_efforts:['low','high','ultra']}},'max'),'ultra');
+ assert.equal(difficultyEffort(null,'max'),'default');
+ assert.throws(()=>difficultyEffort(router,'invalid'),/无效/);
+});
 test('DS 关闭思考、原生三档参数和千问三档不会混用，禁止发无效档位',()=>{
  assert.equal(buildRequest(p,'JSON','image').body.enable_thinking,false);
  for(const effort of ['low','high','max']){const b=buildRequest({...p,reasoningEffort:effort},'JSON','image').body;assert.equal(b.enable_thinking,true);assert.equal(b.reasoning_effort,effort);assert.equal(b.thinking_budget,undefined);}

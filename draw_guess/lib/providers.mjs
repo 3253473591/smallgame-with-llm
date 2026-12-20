@@ -8,7 +8,7 @@ import {DEFAULT_MODELS,OPENROUTER_BASE} from './default-models.mjs';
 import {QWEN_BASE,qwenProfile} from './qwen-models.mjs';
 import {modelCatalog} from './model-catalog.mjs';
 import {fetchApi} from './api-proxy.mjs';
-import {modelSource,chosenEffort,resolveEffort,validateControls,waitSeconds,compatibleKimiProfile,packyHy4Profile} from '../public/reasoning.mjs';
+import {modelSource,chosenEffort,resolveEffort,validateControls,waitSeconds,compatibleKimiProfile,packyHy4Profile,difficultyEffort} from '../public/reasoning.mjs';
 
 import {withCodexPath} from './codex-runtime.mjs';
 import {getApiKey} from './credentials.mjs';
@@ -213,15 +213,16 @@ export function responseReceipt(p,data={}) {
   const safe=x=>typeof x==='string'?x.slice(0,180):'';
   return {requestedModel:p.model,responseModel:safe(data.model),provider:safe(data.provider),requestId:safe(data.id),source:['codex','mcp'].includes(p.provider)?p.provider:new URL(p.baseUrl||PRESETS[p.provider]?.baseUrl).hostname==='openrouter.ai'?'openrouter':'api',costUSD:Number.isFinite(data.usage?.cost)?data.usage.cost:null};
 }
-export async function callModel(p,prompt,image,signal,codexPath,{parallel=false,onProgress=()=>{},onDiagnostic=()=>{},modelProfile,mcpRequest}={}) {
+export async function callModel(p,prompt,image,signal,codexPath,{parallel=false,onProgress=()=>{},onDiagnostic=()=>{},modelProfile,mcpRequest,requestedEffort}={}) {
   const queuedAt=Date.now(),source=modelSource(p);
   onProgress('queued');
   let profile=modelProfile;
   if(profile===undefined){
-    profile=packyHy4Profile(p);
+    profile=packyHy4Profile(p)||compatibleKimiProfile(p);
     if(!profile&&source==='qwen')profile=qwenProfile(p);
     else if(!profile&&source)profile=(await modelCatalog()).models.find(m=>m.source===source&&m.id===p.model);
   }
+  if(requestedEffort!==undefined)p={...p,reasoningEffort:difficultyEffort(profile,requestedEffort)};
   validateControls(p,profile);
   const pool=parallel?relayPool:standardPool;await slot(signal,pool);const start=Date.now();
   const diagnostic={playerId:p.id,model:p.model,source,effort:resolveEffort(p,profile),queueMs:start-queuedAt,promptChars:prompt.length,imageBytes:image?Math.floor(image.split(',')[1].length*3/4):0,timeoutSeconds:waitSeconds(p)};

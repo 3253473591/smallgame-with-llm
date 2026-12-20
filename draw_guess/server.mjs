@@ -150,7 +150,7 @@ const server=http.createServer(async(req,res)=>{
       const character=resolveCharacter(player);
       const style=character?'本局角色为「'+character.name+'·'+character.title+'」：'+character.personality+'。角色风格只适用于自然语言发言，行动必须符合游戏规则。\n':'';
       const controller=new AbortController();res.once('close',()=>controller.abort());
-      const result=await callModel(player,style+data.prompt,null,controller.signal,codex.path,{onDiagnostic});
+      const result=await callModel(player,style+data.prompt,null,controller.signal,codex.path,{onDiagnostic,requestedEffort:data.reasoningEffort});
       const {elapsed,queueMs,receipt,...decision}=result;
       return json(res,{decision});
     }

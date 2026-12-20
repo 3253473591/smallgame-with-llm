@@ -24,6 +24,19 @@ export function effortChoices(profile){
   const levels=Array.isArray(r.supported_efforts)?r.supported_efforts:r.supported_efforts===null?['minimal','low','medium','high','xhigh','max']:[];
   return [...new Set(['auto','default',...(r.mandatory===false?['none']:[]),...levels.filter(e=>EFFORT_LABELS[e]&&e!=='none'),...(r.mandatory===false&&!levels.length?['enabled']:[])])];
 }
+// Match the room's requested strength to a level actually supported by the model.
+// A model without known reasoning controls keeps its platform default.
+export function difficultyEffort(profile,requested){
+  const priorities={
+    low:['low','minimal','none','medium','high','xhigh','max','ultra','enabled'],
+    medium:['medium','high','low','xhigh','max','ultra','minimal','enabled','none'],
+    high:['high','xhigh','max','ultra','medium','low','minimal','enabled','none'],
+    max:['ultra','max','xhigh','high','medium','low','minimal','enabled','none'],
+  };
+  if(!Object.hasOwn(priorities,requested))throw new Error('本地对局思考档位无效。');
+  const available=effortChoices(profile);
+  return priorities[requested].find(e=>available.includes(e))||'default';
+}
 export function resolveEffort(p,profile){
   profile??=packyHy4Profile(p)||compatibleKimiProfile(p);
   const choice=chosenEffort(p),available=effortChoices(profile);

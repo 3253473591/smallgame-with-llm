@@ -120,7 +120,7 @@ class NpcDecisionRequest:
         base_rules = MONOPOLY_PLAYER_RULES if self.action_spec is not None else GLOBAL_PLAYER_RULES
         diff_spec = get_difficulty_spec(self.difficulty)
         return [
-            {"role": "system", "content": f"{base_rules}\n{diff_spec.prompt_guidance}"},
+            {"role": "system", "content": f"{base_rules}\n对局强度以以下难度要求为准：{diff_spec.prompt_guidance}"},
             {
                 "role": "user",
                 "content": json.dumps(
