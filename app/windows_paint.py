@@ -129,6 +129,7 @@ def create_paint_session(image_data_url: str | None = None, *, launch: bool = Tr
         "session_id": session_id,
         "file_path": str(file_path),
         "mtime_ns": mtime_ns,
+        "mtime_token": str(mtime_ns),
         "paint_available": bool(exe),
         "launched": launched,
         "pid": pid,
@@ -145,12 +146,13 @@ def read_paint_session(
     if not file_path.is_file():
         raise HTTPException(404, "画图会话不存在或已清理")
     stat = file_path.stat()
-    changed = since_mtime_ns is None or stat.st_mtime_ns > since_mtime_ns
+    changed = since_mtime_ns is None or stat.st_mtime_ns != since_mtime_ns
     payload: dict[str, Any] = {
         "ok": True,
         "session_id": session_id,
         "changed": changed,
         "mtime_ns": stat.st_mtime_ns,
+        "mtime_token": str(stat.st_mtime_ns),
         "size_bytes": stat.st_size,
     }
     if changed or include_image:
@@ -229,6 +231,7 @@ async def api_import_paint_image(session_id: str, body: PaintImportBody):
         "ok": True,
         "session_id": session_id,
         "mtime_ns": stat.st_mtime_ns,
+        "mtime_token": str(stat.st_mtime_ns),
         "image": _encode_png_data_url(raw),
     }
 

@@ -3,6 +3,8 @@ import {hintRules,normalizeHintMode} from '../public/visual-hints.mjs';
 const color = x => typeof x==='string' && /^(#[0-9a-f]{3,8}|none)$/i.test(x);
 const number = (v,min,max) => Number.isFinite(v) && v>=min && v<=max;
 export const DRAWING_PROTOCOL_VERSION = 2;
+// Full-resolution 1000×650 RGBA PNG, including Base64 and compression overhead.
+export const MAX_CANVAS_DATA_URL_LENGTH = 3_600_000;
 export const BRUSH_TYPES = ['pen','pencil','marker','spray','eraser'];
 export const SHAPE_TYPES = ['line','polygon','ellipse','rect','curve','fill','image'];
 export class DrawingFormatError extends Error {
@@ -31,7 +33,7 @@ export function validateShape(s){
     return o;
   }
   if(s.type==='image'){
-    if(typeof s.dataUrl!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s.dataUrl)||s.dataUrl.length>3_500_000)throw new DrawingFormatError('外部图像格式无效或过大。');
+    if(typeof s.dataUrl!=='string'||s.dataUrl.length>MAX_CANVAS_DATA_URL_LENGTH||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s.dataUrl))throw new DrawingFormatError('外部图像格式无效或过大。');
     const x=s.x??0,y=s.y??0,w=s.w??1000,h=s.h??650;
     if(!number(x,0,1000)||!number(y,0,650)||!number(w,1,1000)||!number(h,1,650))throw new DrawingFormatError('图像坐标超出画布。');
     const o={type:'image',dataUrl:s.dataUrl,x,y,w,h};

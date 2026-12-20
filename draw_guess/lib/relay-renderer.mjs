@@ -1,13 +1,15 @@
-import {createCanvas,Image} from '@napi-rs/canvas';
-import {paint,setImageLoader,W,H} from '../public/drawing.mjs';
-
-setImageLoader(dataUrl=>{
-  const match=/^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl||'');
-  if(!match)return null;
-  const img=new Image();
-  img.src=Buffer.from(match[1],'base64');
-  return img;
-});
+import {createCanvas,loadImage} from '@napi-rs/canvas';
+import {paint,W,H} from '../public/drawing.mjs';
 
 // Render privately on the server: another player's drawing never has to visit the human's browser.
-export function renderRelayDrawing(shapes){const canvas=createCanvas(W,H);paint(canvas,shapes);return canvas.toDataURL('image/png');}
+export async function renderRelayDrawing(shapes){
+  const images=new Map();
+  for(const shape of shapes){
+    if(shape.type==='image'&&!images.has(shape.dataUrl)){
+      images.set(shape.dataUrl,await loadImage(Buffer.from(shape.dataUrl.split(',')[1],'base64')));
+    }
+  }
+  const canvas=createCanvas(W,H);
+  paint(canvas,shapes,{imageLoader:dataUrl=>images.get(dataUrl)});
+  return canvas.toDataURL('image/png');
+}

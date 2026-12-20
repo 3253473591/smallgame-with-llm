@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import os
-import subprocess
 import tempfile
 import time
 import unittest
@@ -44,10 +43,15 @@ class WindowsPaintTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(file_path.is_file())
         self.assertTrue(file_path.read_bytes().startswith(windows_paint.PNG_MAGIC))
 
-        # Polling with same mtime_ns reports unchanged.
+        # Use the decimal token so a browser never rounds nanoseconds to a float.
+        os.utime(file_path, ns=(1_700_000_000_000_000_100,) * 2)
+        current = await self.client.get(f"/api/paint/session/{sid}")
+        data = current.json()
+        self.assertIsInstance(data["mtime_token"], str)
+        self.assertEqual(int(data["mtime_token"]), file_path.stat().st_mtime_ns)
         poll1 = await self.client.get(
             f"/api/paint/session/{sid}",
-            params={"since_mtime_ns": data["mtime_ns"]},
+            params={"since_mtime_ns": data["mtime_token"]},
         )
         self.assertEqual(poll1.status_code, 200)
         self.assertFalse(poll1.json()["changed"])
@@ -59,10 +63,11 @@ class WindowsPaintTests(unittest.IsolatedAsyncioTestCase):
 
         poll2 = await self.client.get(
             f"/api/paint/session/{sid}",
-            params={"since_mtime_ns": data["mtime_ns"]},
+            params={"since_mtime_ns": data["mtime_token"]},
         )
         self.assertEqual(poll2.status_code, 200)
         self.assertTrue(poll2.json()["changed"])
+        self.assertEqual(int(poll2.json()["mtime_token"]), file_path.stat().st_mtime_ns)
         self.assertTrue(poll2.json()["image"].startswith("data:image/png;base64,"))
         self.assertEqual(
             base64.b64decode(poll2.json()["image"].split(",", 1)[1]),
@@ -91,24 +96,17 @@ class WindowsPaintTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(closed.json()["deleted"])
         self.assertFalse(file_path.exists())
 
-    @unittest.skipUnless(os.name == "nt", "Windows-only live mspaint test")
-    async def test_real_windows_paint_launch_and_sync(self):
-        exe = windows_paint.find_mspaint_executable()
-        self.assertIsNotNone(exe, "mspaint.exe should be available on Windows")
-        res = await self.client.post("/api/paint/session", json={"launch": True})
+    async def test_windows_paint_launch_passes_only_the_session_file(self):
+        with patch.object(windows_paint, "find_mspaint_executable", return_value="mspaint.exe"), patch.object(
+            windows_paint.subprocess, "Popen"
+        ) as launch:
+            launch.return_value.pid = 12345
+            res = await self.client.post("/api/paint/session", json={"launch": True})
         self.assertEqual(res.status_code, 200, res.text)
         data = res.json()
         self.assertTrue(data["launched"])
-        self.assertIsInstance(data["pid"], int)
-        # Cleanly terminate the spawned test mspaint process after verifying launch.
-        time.sleep(0.6)
-        subprocess.run(
-            ["taskkill", "/IM", "mspaint.exe", "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        time.sleep(0.3)
+        self.assertEqual(data["pid"], 12345)
+        self.assertEqual(launch.call_args.args[0], ["mspaint.exe", data["file_path"]])
         await self.client.post(f"/api/paint/session/{data['session_id']}/close")
 
 

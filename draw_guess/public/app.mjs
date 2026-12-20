@@ -2,7 +2,7 @@ import {createPanelDrawer} from './panel-drawer.mjs';
 import {chosenEffort,waitSeconds,WAIT_SECONDS,EFFORT_LABELS} from './reasoning.mjs';
 import {hintControl,visualHint,HINT_MODES,hintModeInfo} from './visual-hints.mjs';
 import {updateArenaLayout} from './seat-presentation.mjs';
-import {W,H,paint,png,drawShape,DrawingHistory,shapeBounds,transformShape} from './drawing.mjs';
+import {W,H,paint,png,drawShape,DrawingHistory,shapeBounds,transformShape,normalizeExternalImage} from './drawing.mjs';
 import {createCompanion} from './avatar-game.mjs';
 import {avatarRuntimeAvailable} from './avatar-runtime.mjs';
 import {createPlayerSeats} from './player-seats.mjs';
@@ -329,37 +329,51 @@ if($('deleteSelectionButton'))$('deleteSelectionButton').onclick=()=>{
 };
 if($('clearSelectionButton'))$('clearSelectionButton').onclick=()=>{selectedShapeIndices=[];repaintCanvas();};
 if($('resetPanButton'))$('resetPanButton').onclick=()=>{panOffset={x:0,y:0};repaintCanvas();};
-let paintSessionId='',paintMtimeNs=0,paintPollTimer=null;
+let paintSessionId='',paintMtimeToken='',paintCanvasKey='',paintPollTimer=null,paintSyncInFlight=false;
 function setPaintStatus(text){
   const el=$('paintSyncStatus');
   if(!el)return;
   el.textContent=text||'';
   el.hidden=!text;
 }
-function applyExternalImage(dataUrl,reason='paint'){
-  if(!canDraw()||!dataUrl)return;
+async function applyExternalImage(dataUrl,reason='paint',stillCurrent=()=>true){
+  if(!canDraw()||!dataUrl||currentStroke)return false;
+  const key=canvasKey;
+  const normalized=await normalizeExternalImage(dataUrl);
+  if(!canDraw()||canvasKey!==key||currentStroke||!stillCurrent())return false;
+  if(localShapes.length===1&&localShapes[0].type==='image'&&localShapes[0].dataUrl===normalized&&!localShapes[0].transform)return true;
   drawingHistory.push(localShapes);
-  localShapes=[{type:'image',dataUrl,x:0,y:0,w:W,h:H}];
+  localShapes=[{type:'image',dataUrl:normalized,x:0,y:0,w:W,h:H}];
+  selectedShapeIndices=[];polygonPoints=[];curveStage=null;draftShape=null;
   repaintCanvas();
   productionTrace?.edit(localShapes,reason);
+  return true;
 }
 async function syncPaintSession(force=false){
-  if(!paintSessionId||!canDraw())return;
+  if(!paintSessionId)return;
+  if(canvasKey!==paintCanvasKey){stopPaintPolling();paintSessionId='';if($('syncPaintButton'))$('syncPaintButton').hidden=true;return;}
+  if(!canDraw()||paintSyncInFlight)return;
+  const sessionId=paintSessionId;
+  paintSyncInFlight=true;
   try{
-    const qs=force?'?include_image=true':`?since_mtime_ns=${encodeURIComponent(paintMtimeNs)}`;
-    const res=await fetch(`/api/paint/session/${encodeURIComponent(paintSessionId)}${qs}`,{headers:{Accept:'application/json'}});
+    const qs=`?since_mtime_ns=${encodeURIComponent(paintMtimeToken)}${force?'&include_image=true':''}`;
+    const res=await fetch(`/api/paint/session/${encodeURIComponent(sessionId)}${qs}`,{headers:{Accept:'application/json'}});
     if(!res.ok)return;
     const data=await res.json();
-    if((data.changed||force)&&data.image){
-      paintMtimeNs=data.mtime_ns||paintMtimeNs;
-      applyExternalImage(data.image,'paint-sync');
+    if(sessionId!==paintSessionId||canvasKey!==paintCanvasKey)return;
+    if((data.changed||force)&&data.image&&await applyExternalImage(data.image,'paint-sync',()=>sessionId===paintSessionId)){
+      paintMtimeToken=data.mtime_token;
       setPaintStatus('已同步 Windows 画图');
     }
-  }catch{}
+  }catch{if(force)setPaintStatus('画图文件暂时无法读取，请保存后重试');}
+  finally{paintSyncInFlight=false;}
 }
 function stopPaintPolling(){if(paintPollTimer){clearInterval(paintPollTimer);paintPollTimer=null;}}
 if($('openPaintButton'))$('openPaintButton').onclick=async()=>{
   if(!canDraw())return;
+  const key=canvasKey;
+  const button=$('openPaintButton');
+  button.disabled=true;
   try{
     setPaintStatus('正在打开 Windows 画图…');
     const res=await fetch('/api/paint/session',{
@@ -369,14 +383,15 @@ if($('openPaintButton'))$('openPaintButton').onclick=async()=>{
     });
     const data=await res.json();
     if(!res.ok)throw new Error(data.detail||'打开画图失败');
-    paintSessionId=data.session_id;paintMtimeNs=data.mtime_ns||0;
+    if(canvasKey!==key||!canDraw())return;
+    paintSessionId=data.session_id;paintCanvasKey=key;paintMtimeToken=data.mtime_token;
     if($('syncPaintButton'))$('syncPaintButton').hidden=false;
     setPaintStatus(data.launched?'已在画图中打开，Ctrl+S 保存即同步':'已创建临时画作，保存后点击同步');
     stopPaintPolling();
     paintPollTimer=setInterval(()=>void syncPaintSession(false),1200);
   }catch(err){
     setPaintStatus(err instanceof Error?err.message:'打开画图失败');
-  }
+  }finally{button.disabled=false;}
 };
 if($('syncPaintButton'))$('syncPaintButton').onclick=()=>void syncPaintSession(true);
 document.addEventListener('paste',e=>{
@@ -387,12 +402,12 @@ document.addEventListener('paste',e=>{
   const file=item.getAsFile();
   if(!file)return;
   const reader=new FileReader();
-  reader.onload=()=>{
+  const key=canvasKey;
+  reader.onload=async()=>{
     const dataUrl=String(reader.result||'');
-    if(dataUrl.startsWith('data:image/')){
-      applyExternalImage(dataUrl,'paste');
-      setPaintStatus('已粘贴剪贴板图像');
-    }
+    if(!dataUrl.startsWith('data:image/')||canvasKey!==key)return;
+    try{if(await applyExternalImage(dataUrl,'paste'))setPaintStatus('已粘贴剪贴板图像');}
+    catch{setPaintStatus('无法读取剪贴板图像');}
   };
   reader.readAsDataURL(file);
 });

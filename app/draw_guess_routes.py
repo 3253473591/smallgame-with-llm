@@ -34,6 +34,8 @@ OPERATIONS = {
 
 PUBLIC_PAGES = {"help.html", "avatar.html", "characters.html", "production.html"}
 PUBLIC_SUFFIXES = {".mjs", ".css"}
+# A drawing action can include both a full-size PNG and its editable image layer.
+DRAWING_PAYLOAD_OPERATIONS = {"action", "recording-events"}
 
 
 async def drawing_action(operation: str, request: Request) -> Response:
@@ -47,7 +49,8 @@ async def drawing_action(operation: str, request: Request) -> Response:
         if "application/json" not in request.headers.get("content-type", ""):
             raise HTTPException(415, "需要 JSON 请求")
         content = await request.body()
-        if len(content) > 4_000_000:
+        max_bytes = 12_000_000 if operation in DRAWING_PAYLOAD_OPERATIONS else 4_000_000
+        if len(content) > max_bytes:
             raise HTTPException(413, "游戏请求过大")
     try:
         response = await request_provider(

@@ -58,7 +58,7 @@ function session(req,res){
   if(!id||!sessions.has(id)){id=randomBytes(24).toString('hex');sessions.set(id,{game:null,testing:new Map(),last:Date.now()});res.setHeader('Set-Cookie',`drawguess=${id}; HttpOnly; SameSite=Strict; Path=/`);}
   const s=sessions.get(id);s.last=Date.now();return s;
 }
-async function body(req){let chunks=[],size=0;for await(const c of req){size+=c.length;if(size>4_000_000)throw new Error('请求太大。');chunks.push(c);}try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new Error('请求格式无效。');}}
+async function body(req,maxBytes=4_000_000){let chunks=[],size=0;for await(const c of req){size+=c.length;if(size>maxBytes)throw new Error('请求太大。');chunks.push(c);}try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new Error('请求格式无效。');}}
 function launch(g,fn){Promise.resolve().then(fn).catch(e=>{if(!g.aborted){g.notice=e.message;g.touch();}});}
 const allowedFiles=new Map([['/','index.html'],...['index.html','app.mjs','relay-view.mjs','relay.css','model-picker.mjs','reasoning.mjs','guess-confidence.mjs','drawing.mjs','visual-hints.mjs','drawing-playback.mjs','characters.mjs','model-family-avatars.mjs','characters.html','characters-review.mjs','style.css','fonts.css','help.html','avatar.html','avatar.css','avatar-preview.mjs','avatar-game.mjs','player-seats.mjs','conversation.mjs','panel-drawer.mjs','seat-presentation.mjs','avatar-state.mjs','avatar-renderer.mjs'].map(f=>['/'+f,f])]);
 for(const file of ['production.html','production.css','production.mjs','production-player.mjs','recording-client.mjs','banter-view.mjs','cast-nine-avatars.mjs','avatar-runtime.mjs'])allowedFiles.set('/'+file,file);
@@ -96,7 +96,7 @@ const server=http.createServer(async(req,res)=>{
       if(path==='/api/mcp/preview-drawing'){
         const edit=typeof data.edit==='string'?parseJSON(data.edit):data.edit;
         const previous=Array.isArray(data.previous)?data.previous:[];
-        return json(res,{ok:true,...previewDrawingEdit(edit,previous)});
+        return json(res,{ok:true,...await previewDrawingEdit(edit,previous)});
       }
       return json(res,{error:'未找到。'},404);
     }
@@ -119,7 +119,7 @@ const server=http.createServer(async(req,res)=>{
       return json(res,s.game.recording?.export()||{version:1,exportedAt:new Date().toISOString(),...s.game.snapshot()});
     }
     if(req.method!=='POST')return json(res,{error:'未找到。'},404);
-    const data=await body(req);
+    const data=await body(req,['/api/action','/api/recording-events'].includes(path)?12_000_000:4_000_000);
     if(path==='/api/recording-events'){
       if(!s.game?.recording||s.game.id!==data.gameId)throw new Error('素材记录对应的比赛已变更。');
       s.game.recording.client(data.events);return json(res,{ok:true});

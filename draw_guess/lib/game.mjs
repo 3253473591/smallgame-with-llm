@@ -1,7 +1,7 @@
 import {normalizeConfidence} from '../public/guess-confidence.mjs';
 import {randomUUID,randomInt} from 'node:crypto';
 import {getWordPool,getWordLevels,judgeGuess} from './words.mjs';
-import {validateShapes,guessPrompt,DrawingFormatError} from './shapes.mjs';
+import {validateShapes,guessPrompt,DrawingFormatError,MAX_CANVAS_DATA_URL_LENGTH} from './shapes.mjs';
 import {requestDrawing} from './drawing-response.mjs';
 import {resolveCharacter,characterSpeech} from '../public/characters.mjs';
 import {recapEntry,recapPrompt} from './recap.mjs';
@@ -77,7 +77,7 @@ export class Game {
   }
   async beginGuess({image,shapes,hint='',hints={}}) {
     if(!['drawing','ready'].includes(this.phase))throw new Error('现在不能提交画面。');
-    if(typeof image!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>2500000)throw new Error('画布图片无效或超过大小限制。');
+    if(typeof image!=='string'||image.length>MAX_CANVAS_DATA_URL_LENGTH||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image))throw new Error('画布图片无效或超过大小限制。');
     const bytes=Buffer.from(image.split(',')[1],'base64');
     if(bytes.length<24||bytes.toString('hex',0,8)!=='89504e470d0a1a0a'||bytes.readUInt32BE(16)!==1000||bytes.readUInt32BE(20)!==650)throw new Error('画布必须是 1000×650 的 PNG。');
     if(this.artist.human){const validated=validateShapes(shapes),prepared=this.prepareHint(hint,false,validated);if(this.turn<=1&&prepared.text)throw new Error('第一轮只看画，不发送提示。');this.setPrivateHints(hints,false,validated);this.shapes=validated;this.revision++;this.hint=prepared.text;this.hintChoice=prepared.choice;}

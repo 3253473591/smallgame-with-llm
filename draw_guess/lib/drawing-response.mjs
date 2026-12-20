@@ -11,19 +11,19 @@ export function drawingRepairPrompt(prompt,data,error,previous){
   return `${prompt}\n\n上次回复未通过绘图格式检查，没有应用到画布。错误：${error.message} 回复结构：${summary}。这次只修正输出格式，重新提交一个完整 JSON 对象。${format}最终画面必须有 1–450 个有效笔画。不要解释错误、不要道歉、不要输出 Markdown。`;
 }
 
-export function previewDrawingEdit(data, previous=[]){
+export async function previewDrawingEdit(data, previous=[]){
   const shapes=applyDrawingEdit(data,previous);
   return {
     protocolVersion:DRAWING_PROTOCOL_VERSION,
     shapeCount:shapes.length,
     shapes,
-    image:renderRelayDrawing(shapes),
+    image:await renderRelayDrawing(shapes),
   };
 }
 
 export async function requestDrawing({run,player,word,previous=[],wrong=[],hintMode='visual',signal,feedbackImage=null,includeFeedbackImage=false}){
   const prompt=drawPrompt(word,previous,wrong,hintMode);
-  const initialImage=feedbackImage||(includeFeedbackImage&&previous.length?renderRelayDrawing(previous):null);
+  const initialImage=feedbackImage||(includeFeedbackImage&&previous.length?await renderRelayDrawing(previous):null);
   let data=await run(player,prompt,initialImage,signal),elapsed=data?.elapsed||0;
   signal?.throwIfAborted();
   try{return {data,shapes:applyDrawingEdit(data,previous),elapsed,feedbackImage:initialImage};}

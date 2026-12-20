@@ -1,12 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {createCanvas} from '@napi-rs/canvas';
+import {Game} from '../lib/game.mjs';
 import {applyDrawingEdit,applyDrawingOps,DRAWING_PROTOCOL_VERSION,DrawingFormatError,validateShapes} from '../lib/shapes.mjs';
 import {previewDrawingEdit,requestDrawing} from '../lib/drawing-response.mjs';
 import {renderRelayDrawing} from '../lib/relay-renderer.mjs';
 import {DrawingHistory,shapeBounds,transformShape} from '../public/drawing.mjs';
 import {partialStroke,shapePath,strokeDuration} from '../public/drawing-playback.mjs';
 
-test('v2 协议支持铅笔/马克笔/喷枪/橡皮、曲线、填充与变换并可服务端渲染为真实 PNG',()=>{
+test('full-resolution noisy Paint image stays editable and can be submitted to the guesser',async()=>{
+  const canvas=createCanvas(1000,650),ctx=canvas.getContext('2d');
+  const bitmap=ctx.createImageData(1000,650);
+  bitmap.data.set(randomBytes(bitmap.data.length));
+  for(let i=3;i<bitmap.data.length;i+=4)bitmap.data[i]=255;
+  ctx.putImageData(bitmap,0,0);
+  const image=canvas.toDataURL('image/png');
+  assert.ok(image.length>2_500_000);
+  const shapes=validateShapes([{type:'image',dataUrl:image,x:0,y:0,w:1000,h:650}]);
+  assert.deepEqual(shapeBounds(shapes[0]),{x:0,y:0,w:1000,h:650});
+  const rendered=await renderRelayDrawing(shapes);
+  assert.ok(rendered.length>2_500_000);
+  assert.ok(await renderRelayDrawing([transformShape(shapes[0],{tx:50})])!==rendered);
+  const game=new Game({players:[{id:'ai',name:'AI'}],mode:'duel',category:'食物',
+    words:[{answer:'西瓜',category:'食物'},{answer:'苹果',category:'食物'}],
+    run:async()=>({guess:'香蕉',reason:'测试'}),banter:false,revealDelay:0});
+  try{
+    await game.next();
+    await game.beginGuess({image,shapes});
+    assert.equal(game.phase,'review');
+    assert.equal(game.image,image);
+  }finally{game.finish();}
+});
+
+test('v2 协议支持铅笔/马克笔/喷枪/橡皮、曲线、填充与变换并可服务端渲染为真实 PNG',async()=>{
   const shapes=validateShapes([
     {type:'rect',x:80,y:80,w:320,h:240,color:'#202633',width:6},
     {type:'fill',x:140,y:140,fill:'#f3ca24'},
@@ -19,7 +46,7 @@ test('v2 协议支持铅笔/马克笔/喷枪/橡皮、曲线、填充与变换�
   assert.equal(shapes[1].type,'fill');
   assert.equal(shapes[2].brush,'marker');
   assert.equal(shapes[3].brush,'spray');
-  const pngUrl=renderRelayDrawing(shapes);
+  const pngUrl=await renderRelayDrawing(shapes);
   assert.ok(pngUrl.startsWith('data:image/png;base64,'));
   assert.ok(pngUrl.length>1500);
 });
@@ -76,7 +103,7 @@ test('AI 绘画渲染反馈可读取当前 PNG 并提交校验后的 v2 增量�
   assert.equal(result.shapes.length,3);
   assert.equal(result.shapes[1].type,'fill');
 
-  const preview=previewDrawingEdit({
+  const preview=await previewDrawingEdit({
     protocolVersion:2,
     ops:[{op:'transform',indices:[0],tx:10,ty:10}],
   },result.shapes);
@@ -85,7 +112,7 @@ test('AI 绘画渲染反馈可读取当前 PNG 并提交校验后的 v2 增量�
   assert.ok(preview.image.startsWith('data:image/png;base64,'));
 });
 
-test('DrawingHistory 支持完整撤销与重做，且新图形与旧笔画均兼容分步回放',()=>{
+test('DrawingHistory 支持完整撤销与重做，且新图形与旧笔画均兼容分步回放',async()=>{
   const history=new DrawingHistory();
   let shapes=[{type:'line',points:[[10,10],[50,50]],color:'#202633',width:5}];
   history.push(shapes);
@@ -109,10 +136,10 @@ test('DrawingHistory 支持完整撤销与重做，且新图形与旧笔画均�
   assert.deepEqual(partialStroke(fill,0.5),fill);
 
   // External Paint / pasted raster image shape validates, renders, and plays back.
-  const samplePng=renderRelayDrawing([{type:'ellipse',x:100,y:100,rx:40,ry:40,color:'#db2450',fill:'#f3ca24',width:4}]);
+  const samplePng=await renderRelayDrawing([{type:'ellipse',x:100,y:100,rx:40,ry:40,color:'#db2450',fill:'#f3ca24',width:4}]);
   const imgShapes=validateShapes([{type:'image',dataUrl:samplePng,x:0,y:0,w:1000,h:650}]);
   assert.equal(imgShapes[0].type,'image');
   assert.deepEqual(partialStroke(imgShapes[0],0.5),imgShapes[0]);
-  const rendered=renderRelayDrawing(imgShapes);
+  const rendered=await renderRelayDrawing(imgShapes);
   assert.ok(rendered.startsWith('data:image/png;base64,'));
 });

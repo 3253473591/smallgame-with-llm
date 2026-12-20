@@ -27,7 +27,7 @@ export function shapeBounds(s) {
   if(!s)return {x:0,y:0,w:0,h:0};
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   if(s.type==='ellipse'){minX=s.x-s.rx;maxX=s.x+s.rx;minY=s.y-s.ry;maxY=s.y+s.ry;}
-  else if(s.type==='rect'){minX=s.x;maxX=s.x+s.w;minY=s.y;maxY=s.y+s.h;}
+  else if(s.type==='rect'||s.type==='image'){minX=s.x??0;minY=s.y??0;maxX=minX+(s.w??W);maxY=minY+(s.h??H);}
   else if(s.type==='fill'){minX=s.x-8;maxX=s.x+8;minY=s.y-8;maxY=s.y+8;}
   else {
     for(const [x,y] of (s.points||[])){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
@@ -115,6 +115,19 @@ const _imageCache = new Map();
 export function setImageLoader(loader){_imageLoader=loader;}
 let _imageLoader = null;
 
+export async function normalizeExternalImage(dataUrl){
+  const image=new Image();
+  image.src=dataUrl;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=W;canvas.height=H;
+  canvas.getContext('2d').drawImage(image,0,0,W,H);
+  const normalized=canvas.toDataURL('image/png');
+  // Keep the decoded bitmap ready for immediate submission and redraw.
+  _imageCache.set(normalized,canvas);
+  return normalized;
+}
+
 function resolveDrawableImage(dataUrl, onLoad){
   if(_imageCache.has(dataUrl))return _imageCache.get(dataUrl);
   if(_imageLoader){
@@ -130,18 +143,10 @@ function resolveDrawableImage(dataUrl, onLoad){
   return null;
 }
 
-export function drawShape(ctx, s, onAsyncLoad=null) {
+export function drawShape(ctx, s, onAsyncLoad=null, imageLoader=null) {
   if(!s)return;
   if(s.type==='fill'){
     floodFillCanvas(ctx,s.x,s.y,s.fill||s.color||'#202633',s.tolerance??36);
-    return;
-  }
-  if(s.type==='image'){
-    const img=resolveDrawableImage(s.dataUrl,onAsyncLoad);
-    if(!img)return;
-    ctx.save();
-    ctx.drawImage(img,s.x??0,s.y??0,s.w??W,s.h??H);
-    ctx.restore();
     return;
   }
   ctx.save();
@@ -153,6 +158,12 @@ export function drawShape(ctx, s, onAsyncLoad=null) {
     if(s.transform.rotate)ctx.rotate(s.transform.rotate*Math.PI/180);
     if(s.transform.sx!==undefined||s.transform.sy!==undefined)ctx.scale(s.transform.sx??1,s.transform.sy??1);
     ctx.translate(-cx,-cy);
+  }
+  if(s.type==='image'){
+    const img=imageLoader?imageLoader(s.dataUrl):resolveDrawableImage(s.dataUrl,onAsyncLoad);
+    if(img)ctx.drawImage(img,s.x??0,s.y??0,s.w??W,s.h??H);
+    ctx.restore();
+    return;
   }
   const brush=s.brush||'pen';
   const defaultAlpha=brush==='marker'?0.42:brush==='pencil'?0.82:brush==='spray'?0.72:1;
@@ -181,15 +192,15 @@ export function drawShape(ctx, s, onAsyncLoad=null) {
   ctx.restore();
 }
 
-export function paint(canvas, shapes, {panX=0,panY=0,selectedIndices=[]}={}) {
+export function paint(canvas, shapes, {panX=0,panY=0,selectedIndices=[],imageLoader=null}={}) {
   const c=canvas.getContext('2d');
   c.fillStyle='#fff';
   c.fillRect(0,0,canvas.width,canvas.height);
   c.save();
   c.scale(canvas.width/W,canvas.height/H);
   if(panX||panY)c.translate(panX,panY);
-  const rerun=()=>paint(canvas,shapes,{panX,panY,selectedIndices});
-  shapes.forEach(s=>drawShape(c,s,rerun));
+  const rerun=()=>paint(canvas,shapes,{panX,panY,selectedIndices,imageLoader});
+  shapes.forEach(s=>drawShape(c,s,rerun,imageLoader));
   if(selectedIndices.length){
     c.save();
     c.strokeStyle='#2563eb';

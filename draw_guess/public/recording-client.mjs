@@ -8,7 +8,16 @@ export function createRecordingClient({getGame,send,onError=()=>{}}){
     const active=context()?.gameId;
     if(active)queue=queue.filter(e=>e.gameId===active);
     if(!queue.length)return;
-    const batch=queue.slice(0,20),gameId=batch[0].gameId,items=batch.filter(e=>e.gameId===gameId);
+    const gameId=queue[0].gameId,items=[];
+    // Avoid sending several large raster updates in a single oversized request.
+    let bytes=0;
+    const encoder=new TextEncoder();
+    for(const event of queue){
+      if(event.gameId!==gameId||items.length>=20)break;
+      const eventBytes=encoder.encode(JSON.stringify(event)).length;
+      if(items.length&&bytes+eventBytes>10_000_000)break;
+      items.push(event);bytes+=eventBytes+1;
+    }
     flushing=send('/api/recording-events',{gameId,events:items}).then(()=>{queue=queue.filter(e=>!items.includes(e));failed=false;}).catch(()=>{if(!failed)onError('落笔过程暂未保存，正在重试；最终提交画作仍会记录。');failed=true;}).finally(()=>{flushing=null;});
     await flushing;if(!failed&&queue.length)await flush();
   }

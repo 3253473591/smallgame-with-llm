@@ -56,3 +56,19 @@ class DrawGuessRouteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(worker.await_args.kwargs["authorization"], "Bearer test-key")
                 self.assertEqual((await client.post("/api/draw-guess/mcp/status", json={})).status_code, 403)
                 self.assertEqual((await client.post("/api/draw-guess/platform-turn", json={})).status_code, 404)
+
+    async def test_large_drawing_payloads_reach_worker_but_configuration_stays_bounded(self):
+        image = "data:image/png;base64," + "A" * 3_400_000
+        with patch("app.draw_guess_routes.request_provider", new=AsyncMock(return_value=httpx.Response(200))) as worker:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 1234)),
+                base_url="http://127.0.0.1",
+                headers={"X-Game-Request": "1"},
+            ) as client:
+                payload = {"image": image, "shapes": [{"type": "image", "dataUrl": image}]}
+                for operation in ("action", "recording-events"):
+                    result = await client.post(f"/api/draw-guess/{operation}", json=payload)
+                    self.assertEqual(result.status_code, 200)
+                    self.assertGreater(len(worker.await_args.kwargs["content"]), 4_000_000)
+                self.assertEqual((await client.post("/api/draw-guess/config", json=payload)).status_code, 413)
+                self.assertEqual((await client.post("/api/draw-guess/action", json={"image": "A" * 12_000_000})).status_code, 413)

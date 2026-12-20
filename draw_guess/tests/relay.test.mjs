@@ -105,7 +105,7 @@ test('无效 JSON 的诊断不能把模型的私人词语泄漏到其他人的�
  const g=create({human:false,run:async()=>{throw new SyntaxError('Unexpected token 私人秘密词语 in JSON');}});await g.next();assert(!JSON.stringify(g.snapshot()).includes('私人秘密词语'));assert.equal(g.tasks.get('ai0').error,'模型回复格式无效，请重试。');g.finish();
 });
 test('服务端渲染真实 PNG，尺寸和画布一致，不把矢量指令当图片发送',async()=>{
- const image=renderRelayDrawing([{type:'rect',x:100,y:100,w:200,h:200,color:'none',fill:'#ff0000'}]);
+ const image=await renderRelayDrawing([{type:'rect',x:100,y:100,w:200,h:200,color:'none',fill:'#ff0000'}]);
  const loaded=await loadImage(image);assert.equal(loaded.width,1000);assert.equal(loaded.height,650);
  const canvas=createCanvas(1000,650),ctx=canvas.getContext('2d');ctx.drawImage(loaded,0,0);
  assert.deepEqual([...ctx.getImageData(150,150,1,1).data],[255,0,0,255]);assert.deepEqual([...ctx.getImageData(0,0,1,1).data],[255,255,255,255]);
