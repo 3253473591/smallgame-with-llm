@@ -129,12 +129,12 @@ launcher 不会为缺失的 Node 或 PyMahjongGB 提供规则降级。Windows �
 匹配的预编译 wheel；只有回退源码构建后失败，才需确认 Build Tools 的 C++ workload
 与 Windows SDK 已安装。macOS/Linux 按错误提示补齐本机编译工具后重试。
 
-## 6. 与生产的隔离边界
+## 6. 本地服务入口
 
-生产仍启动：
+统一使用本地身份 gateway：
 
 ```bash
-python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8772
+python3 -m uvicorn app.local_gateway:app --host 127.0.0.1 --port 8772
 ```
 
-`app.main:app` 不导入本地 gateway 或 adapter，也不知道 `local-human/local-ai`。toy.cedarstar.org 的可信 Header、CedarToy canonical MCP 身份覆盖及所有生产 API 协议保持原样。只有明确启动 `app.local_gateway:app` 时，本地身份层才存在。
+本项目的身份由本机 gateway 注入，服务仅监听回环地址。原始服务的外部账户及联机邀请入口已经退出本项目的公开接口；本地 MCP 选手、参与确认、筹码与房间继续可用。

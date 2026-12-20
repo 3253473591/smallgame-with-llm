@@ -4339,9 +4339,7 @@ function renderGame(nextRoom, message = "", timeline = []) {
   showView("gameView");
   $("gameView").classList.toggle("invite-waiting-view", isInviteWaiting(room));
   renderInviteRoomPanel();
-  $("reclaimControl").classList.toggle("hidden", !(room.room_kind === "invite"
-    && room.status === "playing" && room.viewer?.temporary_takeover_active === true
-    && room.current_player_id === viewerPlayerIdFor(room)));
+
   syncMoveConfirmationVisibility();
   $("gameBadge").textContent = room.game_type.startsWith("four_color_") ? "四色牌" : room.game_type.toUpperCase();
   $("gameTitle").textContent = room.game_name;
@@ -4854,159 +4852,16 @@ function resumeRoomRefresh() {
   });
 }
 
-let inviteMode = "create";
-let previewedInviteCode = null;
-function showInviteStakePreview(code, invitation) {
-  const i = invitation;
-  const seconds = Number(i.timeout_takeover_seconds || (i.timeout_takeover ? 90 : 0));
-  $("invitePreview").textContent = `${i.game_name} · ${i.participant_count}/${i.target_player_count} · 本局筹码 ${i.stake}/人${seconds ? ` · ${seconds} 秒超时接管` : ""}`;
-  if (i.game_type === "ka_wu_xing") {
-    const summary = registeredGameUIRenderer(i.game_type)?.roomOptionsSummary(i.game_options);
-    if (summary) $("invitePreview").textContent += ` · ${summary}`;
-  }
-  previewedInviteCode = code;
-  $("inviteSubmit").textContent = i.stake > 0 ? `同意押注 ${i.stake} 筹码并加入` : "确认加入";
-}
-
-let inviteMachineIds = new Set();
-function setInviteMachinePickerOpen(open) {
-  open = open && !$("inviteAiTrigger").disabled;
-  $("inviteAiTrigger").setAttribute("aria-expanded", String(open));
-  $("inviteAiMenu").classList.toggle("hidden", !open);
-  $("inviteAiField").classList.toggle("open", open);
-}
-function renderInviteMachinePicker(focusPlayerId = null) {
-  const machines = identity?.machines || [];
-  const maximum = Math.max(0, Number($("inviteCount").value || 2) - 2);
-  // Keep this selection separate from the ordinary create-room picker.
-  inviteMachineIds = new Set([...inviteMachineIds]
-    .filter((id) => machines.some((machine) => machine.id === id)).slice(0, maximum));
-  const selected = machines.filter((machine) => inviteMachineIds.has(machine.id));
-  const summary = selected.length ? machinePickerSummary(selected) : "可选，不带小机";
-  $("inviteAiSummary").textContent = summary;
-  $("inviteAiTrigger").title = summary;
-  $("inviteAiTrigger").disabled = maximum === 0 || machines.length === 0;
-  $("inviteAiHint").textContent = "至少留 1 个邀请席位。";
-  if ($("inviteAiTrigger").disabled) setInviteMachinePickerOpen(false);
-  const menu = $("inviteAiMenu");
-  menu.replaceChildren();
-  for (const machine of machines) {
-    const checked = inviteMachineIds.has(machine.id);
-    const option = document.createElement("button");
-    option.type = "button";
-    option.className = "ai-multi-option";
-    option.dataset.playerId = machine.id;
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", String(checked));
-    option.disabled = !checked && selected.length >= maximum;
-    const check = document.createElement("span");
-    check.className = "ai-multi-check";
-    check.textContent = checked ? "✓" : "";
-    check.setAttribute("aria-hidden", "true");
-    const name = document.createElement("span");
-    name.className = "ai-multi-name";
-    name.textContent = machine.name;
-    option.append(check, name);
-    option.addEventListener("click", () => {
-      if (inviteMachineIds.has(machine.id)) inviteMachineIds.delete(machine.id);
-      else if (inviteMachineIds.size < maximum) inviteMachineIds.add(machine.id);
-      renderInviteMachinePicker(machine.id);
-    });
-    menu.appendChild(option);
-    if (focusPlayerId === machine.id) option.focus();
-  }
-}
-function updateInviteStakeAvailability() {
-  const game = (identity?.games || []).find((g) => g.game_type === selectedGameType($("inviteGame")));
-  const target = Number($("inviteCount").value || 2);
-  const supportsStake = Boolean(game?.supports_stakes);
-  const supportsTable = target === 2 || Boolean(game?.supports_multiplayer_stakes);
-  const enabled = supportsStake && supportsTable;
-  $("inviteStake").disabled = !enabled;
-  if (!enabled) $("inviteStake").value = "0";
-  $("inviteStakeHint").textContent = enabled
-    ? "0=娱乐局；非 0 按游戏规则结算。"
-    : "当前桌型仅支持 0 筹码娱乐局。";
-}
-function inviteCounts() {
-  renderGameRulePicker($("inviteGame"));
-  const game = (identity?.games || []).find((g) => g.game_type === selectedGameType($("inviteGame")));
-  $("inviteCount").replaceChildren(...(selectedGameOptions($("inviteGame"))?.team_mode === "teams" ? [4, 6] : allowedPlayerCountsForGame(game)).map((n) => new Option(String(n), String(n))));
-  $("inviteTimeout").disabled = false;
-  $("inviteTimeoutHint").textContent = "超时由 NPC 临时代操作，可随时接回。";
-  updateInviteStakeAvailability();
-  renderInviteMachinePicker();
-}
-function syncInviteGameOptions({preserveSelection = true} = {}) {
-  const games = identity && Array.isArray(identity.games) ? identity.games : [];
-  const select = $("inviteGame");
-  const previousValue = select.value;
-  const category = $("inviteCategory").value;
-  const categorizedGames = sortedGamesForCategory(games, category);
-  select.replaceChildren();
-  categorizedGames.forEach((game) => {
-    const option = document.createElement("option");
-    option.value = game.game_type;
-    option.textContent = gameOptionLabel(game, games);
-    select.appendChild(option);
-  });
-  if (!categorizedGames.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = `${gameCategoryLabel(category)}类暂无游戏`;
-    option.disabled = true;
-    option.selected = true;
-    select.appendChild(option);
-    select.disabled = true;
-  } else {
-    select.disabled = false;
-    const values = [...select.options].map((option) => option.value);
-    select.value = preserveSelection && values.includes(previousValue) ? previousValue : values[0];
-  }
-  inviteCounts();
-}
-function inviteCategoryChanged() {
-  syncInviteGameOptions();
-}
-async function showInviteDialog(mode, code = "") {
-  inviteMode = mode;
-  previewedInviteCode = null;
-  inviteMachineIds.clear();
-  setInviteMachinePickerOpen(false);
-  $("inviteError").textContent = "";
-  $("inviteDialogTitle").textContent = mode === "create" ? "邀请联机" : "加入联机房间";
-  if (mode === "create") $("inviteTimeout").value = "0";
-  $("inviteSubmit").textContent = mode === "create" ? "创建邀请房" : "确认加入";
-  $("inviteCreateFields").classList.toggle("hidden", mode !== "create");
-  $("inviteJoinFields").classList.toggle("hidden", mode !== "join");
-  syncInviteGameOptions({preserveSelection: false});
-  $("inviteCodeInput").value = code;
-  $("invitePreview").textContent = "";
-  $("inviteDialog").showModal();
-  if (code) {
-    const normalized = code.trim().toUpperCase();
-    $("inviteSubmit").disabled = true;
-    try {
-      const data = await request(`/api/invites/${encodeURIComponent(normalized)}`);
-      if (inviteMode === "join" && $("inviteCodeInput").value.trim().toUpperCase() === normalized) {
-        showInviteStakePreview(normalized, data.invitation);
-      }
-    } catch (error) { $("inviteError").textContent = error.message; }
-    finally { $("inviteSubmit").disabled = false; }
-  }
-}
 function isInviteWaiting(targetRoom) {
-  return (targetRoom?.status === "waiting" && (targetRoom.room_kind === "invite" || Boolean(targetRoom.team_selection)))
+  return (targetRoom?.status === "waiting" && Boolean(targetRoom.team_selection))
     || (targetRoom?.status === "pending" && targetRoom.game_type === "liars_dice" && Boolean(targetRoom.team_selection));
 }
 
-function confirmWaitingRoomDissolve(roomKind) {
+function confirmWaitingRoomDissolve() {
   const dialog = $("dissolveRoomDialog");
   if (dialog.open) return Promise.resolve(false);
-  const invite = roomKind === "invite";
-  $("dissolveRoomTitle").textContent = invite ? "确定解散邀请房间？" : "确定解散组队房间？";
-  $("dissolveRoomDescription").textContent = "解散后，全部成员将离开房间，无法重新进入。"
-    + (invite ? "邀请码也将失效。" : "");
+  $("dissolveRoomTitle").textContent = "确定解散组队房间？";
+  $("dissolveRoomDescription").textContent = "解散后，全部成员将离开房间，无法重新进入。";
   dialog.returnValue = "";
   return new Promise((resolve) => {
     dialog.onclose = () => resolve(dialog.returnValue === "confirm");
@@ -5068,14 +4923,13 @@ function renderInviteRoomPanel() {
 
   const label = document.createElement("h2");
   label.className = "invite-room-title";
-  label.textContent = room.room_kind === "invite" ? "邀请房" : "开局前组队";
+  label.textContent = "开局前组队";
   panel.appendChild(label);
   addButton("返回大厅", () => backToLobby());
   if (waiting) {
     const meta = document.createElement("p");
     meta.className = "invite-room-meta";
-    const timeoutSeconds = Number(room.timeout_takeover_seconds || (room.timeout_takeover ? 90 : 0));
-    meta.textContent = `${room.game_name} · ${room.participants.length}/${room.target_player_count} 人 · ${room.stake > 0 ? `🪙${room.stake}/人` : "娱乐局"}${room.room_kind === "invite" && timeoutSeconds ? ` · ${timeoutSeconds} 秒超时接管` : ""}`;
+    meta.textContent = `${room.game_name} · ${room.participants.length}/${room.target_player_count} 人 · ${room.stake > 0 ? `🪙${room.stake}/人` : "娱乐局"}`;
     panel.appendChild(meta);
   }
   if (room.game_type === "ka_wu_xing") {
@@ -5098,32 +4952,12 @@ function renderInviteRoomPanel() {
   panel.appendChild(members);
   if (room.spectating) return;
   if (waiting) {
-    const invitation = document.createElement("section");
-    invitation.className = "invite-code-section";
-    const codeLabel = document.createElement("h3");
-    codeLabel.textContent = "邀请码";
-    const code = document.createElement("strong");
-    code.className = "invite-code-line";
-    code.textContent = room.invite_code;
-    const copies = document.createElement("div");
-    copies.className = "invite-copy-actions";
-    invitation.append(codeLabel, code, copies);
-    if (room.room_kind === "invite" && !pendingTeams) panel.appendChild(invitation);
-    addButton("复制邀请码", async () => {
-      await navigator.clipboard.writeText(room.invite_code);
-      showNotice("邀请码已复制");
-    }, copies);
-    addButton("复制邀请链接", async () => {
-      await navigator.clipboard.writeText(new URL(room.invite_link, location.origin).href);
-      showNotice("邀请链接已复制");
-    }, copies);
     if (room.team_selection) {
       window.DuelDiceTeams.renderSelection(panel, room, {viewer: viewerPlayerIdFor(room), choose: chooseDiceTeamSeat, avatar: renderParticipantAvatar, accountId: participantAccountId});
       const remaining = Date.parse(room.team_selection.start_after) - Date.now();
       if (!pendingTeams && remaining > 0) diceSetupRefreshTimer = setTimeout(() => { if (isInviteWaiting(room)) refreshRoom({quiet:true}); }, Math.min(remaining + 100, 21000));
     }
     const owner = viewerPlayerIdFor(room) === room.initiator_player_id;
-    const hasInvitee = room.room_kind !== "invite" || room.participants.filter((p) => p.participant_kind !== "system_npc" && (!p.join_status || p.join_status === "joined")).length > (room.household_count ?? 1);
     const actions = document.createElement("div");
     actions.className = "invite-start-actions";
     panel.appendChild(actions);
@@ -5138,13 +4972,12 @@ function renderInviteRoomPanel() {
     const canFill = game?.supports_npcs && (game.uses_local_npc_strategy || identity?.npc_provider?.available);
     const missing = room.target_player_count - room.participants.length;
     const npcCountAfterFill = missing + room.participants.filter(p => p.participant_kind === "system_npc").length;
-    const ready = owner && hasInvitee && selectionReady
+    const ready = owner && selectionReady
       && (room.room_ready || (teamSetup && missing > 0 && npcCountAfterFill <= 4 && canFill));
     const startButton = addButton("开始游戏", () => start(teamSetup && missing > 0), actions, true);
     startButton.disabled = !ready;
     const blockedReason = pendingTeams ? "等待所有真实参赛者确认筹码后，才能选座和开始游戏"
       : !owner ? "等待房主开始游戏"
-      : !hasInvitee ? "至少需要1名外部受邀玩家加入"
       : !selectionReady ? "组队开始约20秒后可开局"
       : teamSetup && missing > 0 && npcCountAfterFill > 4 ? "每桌最多4名NPC，请等待更多玩家加入"
       : teamSetup && missing > 0 && !canFill ? (game?.supports_npcs ? "NPC补位当前不可用，请等待玩家坐满" : "该游戏不支持NPC补位，请等待玩家坐满")
@@ -5181,10 +5014,6 @@ function renderInviteRoomPanel() {
       }, actions);
       dissolve.classList.remove("secondary");
       dissolve.classList.add("danger");
-      if (!teamSetup && hasInvitee && room.participants.length < room.target_player_count && canFill) {
-        const fillButton = addButton("NPC 补满并开始", () => start(true), actions);
-        fillButton.disabled = !selectionReady;
-      }
     }
     const notice = document.createElement("p");
     notice.id = "inviteRoomNotice";
@@ -5193,82 +5022,6 @@ function renderInviteRoomPanel() {
     panel.appendChild(notice);
   }
 }
-$("reclaimControl").addEventListener("click", async () => {
-  const control = $("reclaimControl");
-  const targetRoomId = room?.room_id;
-  control.disabled = true;
-  try {
-    const data = await request(`/api/rooms/${targetRoomId}/reclaim`, {method: "POST", body: "{}"});
-    if (room?.room_id === targetRoomId) renderGame(data.room, data.message, data.timeline);
-  } catch (e) { showNotice(e.message, true); }
-  finally { control.disabled = false; }
-});
-$("inviteCreateEntry").addEventListener("click", () => showInviteDialog("create"));
-$("inviteJoinEntry").addEventListener("click", () => showInviteDialog("join"));
-$("inviteDismiss").addEventListener("click", () => $("inviteDialog").close());
-$("inviteCategory").addEventListener("change", inviteCategoryChanged);
-$("inviteGame").addEventListener("change", inviteCounts);
-$("inviteCount").addEventListener("change", () => {
-  updateInviteStakeAvailability();
-  renderInviteMachinePicker();
-});
-$("inviteAiTrigger").addEventListener("click", () => {
-  setInviteMachinePickerOpen($("inviteAiTrigger").getAttribute("aria-expanded") !== "true");
-});
-$("inviteAiField").addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && $("inviteAiTrigger").getAttribute("aria-expanded") === "true") {
-    event.preventDefault();
-    setInviteMachinePickerOpen(false);
-    $("inviteAiTrigger").focus();
-  } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-    event.preventDefault();
-    setInviteMachinePickerOpen(true);
-    const options = [...$("inviteAiMenu").querySelectorAll("button:not(:disabled)")];
-    const index = options.indexOf(document.activeElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
-      : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
-    options[next]?.focus();
-  }
-});
-document.addEventListener("click", (event) => {
-  const field = $("inviteAiField");
-  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
-  if (!path.includes(field) && !field.contains(event.target)) setInviteMachinePickerOpen(false);
-});
-$("inviteCodeInput").addEventListener("input", () => {
-  previewedInviteCode = null;
-  $("invitePreview").textContent = "";
-  $("inviteSubmit").textContent = "确认加入";
-});
-$("inviteSubmit").addEventListener("click", async () => {
-  $("inviteSubmit").disabled = true;
-  try {
-    if (inviteMode === "join") {
-      const code = $("inviteCodeInput").value.trim().toUpperCase();
-      if (previewedInviteCode !== code) {
-        const data = await request(`/api/invites/${encodeURIComponent(code)}`);
-        showInviteStakePreview(code, data.invitation);
-        // For a paid invite, the first click previews the amount; the next
-        // explicit click agrees to that displayed stake and joins.
-        if (data.invitation.stake > 0) {
-          $("inviteError").textContent = "请核对本局筹码，再点击同意押注加入。";
-          return;
-        }
-      }
-    }
-    $("inviteError").textContent = "";
-    if (inviteMode === "create") renderInviteMachinePicker();
-    const body = inviteMode === "create"
-      ? {game_type: selectedGameType($("inviteGame")), game_options: selectedGameOptions($("inviteGame")), target_player_count: Number($("inviteCount").value), ai_players: [...inviteMachineIds], stake: Number($("inviteStake").value), timeout_takeover_seconds: Number($("inviteTimeout").value)}
-      : {invite_code: $("inviteCodeInput").value.trim().toUpperCase()};
-    const data = await request(inviteMode === "create" ? "/api/invites" : "/api/invites/join", {method: "POST", body: JSON.stringify(body)});
-    $("inviteDialog").close();
-    renderGame(data.room, data.message, data.timeline);
-    const url = new URL(location.href); url.searchParams.delete("invite"); history.replaceState(history.state, "", url);
-    writeRoomRoute(data.room.room_id, {mode: "push", backToLobby: true}); startRoomPolling();
-  } catch (e) { $("inviteError").textContent = e.message; }
-  finally { $("inviteSubmit").disabled = false; }
-});
 function syncChatRoomMode() {
   const enabled = !!room;
   document.querySelector(".game-chat-area .chat-hint")?.classList.toggle("hidden", !enabled);
@@ -5518,20 +5271,11 @@ $("chipBalanceLink").href = apiPath("/chips");
 $("chipCenterLink").href = apiPath("/chips");
 ensureInitialRouteState();
 void (async () => {
-  const invite = new URL(location.href).searchParams.get("invite");
-  if (invite && /^[A-Fa-f0-9]{12}$/.test(invite)) {
-    const saved = localStorage.getItem("cedartoy_token");
-    if (saved && !new URL(location.href).searchParams.has("token")) {
-      const url = new URL(location.href); url.searchParams.set("token", saved); location.replace(url.href); return;
-    }
-  }
   await loadIdentity();
-  // Remove credentials from browser history; invitation links never include them.
-  const clean = new URL(location.href); clean.searchParams.delete("token"); history.replaceState(history.state, "", clean);
-  if (invite && /^[A-Fa-f0-9]{12}$/.test(invite)) {
-    if (!identity) { location.href = `/?duel_invite=${encodeURIComponent(invite)}`; return; }
-    await showInviteDialog("join", invite.toUpperCase());
-  }
+  const clean = new URL(location.href);
+  clean.searchParams.delete("invite");
+  clean.searchParams.delete("token");
+  history.replaceState(history.state, "", clean);
   const routeRoomId = roomIdFromLocation();
   if (identity && routeRoomId) {
     await openRoom(routeRoomId, {historyMode: "none", routeRestore: true});

@@ -1,9 +1,4 @@
-"""Loopback-only trusted identity gateway for a standalone CedarDuet clone.
-
-Production continues to run ``app.main:app`` directly.  This module wraps that
-unchanged ASGI application and emulates only the identity injection performed
-by CedarToy's trusted proxy.
-"""
+"""Loopback-only identity gateway for the local SmallGame application."""
 
 from __future__ import annotations
 

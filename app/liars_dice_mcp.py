@@ -93,8 +93,6 @@ def response(room_id, pid, *, full=False, source_room=None, **unused):
             out.update(protocol=2, bootstrap=True, protocol_guide=GUIDE,
                        room={'room_id':room_id, 'game_type':'liars_dice', 'game_options':room['game_options'],
                              **now, 'board_state':board, 'private_state':private})
-            if room.get('invite_code'):
-                out['room'].update(invite_code=room['invite_code'], invite_link=room['invite_link'])
             out['room']['rules_text'] = game.npc_compact_rules(room['board_state'], viewer, room['participants'])
         else:
             delta = changed(now,ctx.get('public',{}))

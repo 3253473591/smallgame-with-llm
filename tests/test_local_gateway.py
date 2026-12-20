@@ -45,6 +45,27 @@ class LocalGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.db_patch.stop()
         self.temporary.cleanup()
 
+    async def test_remote_invites_are_removed_from_web_and_mcp(self):
+        for method, path in (
+            ("POST", "/api/invites"),
+            ("GET", "/api/invites/123456ABCDEF"),
+            ("POST", "/api/invites/join"),
+            ("POST", "/api/rooms/ABCDEFGH/reclaim"),
+        ):
+            response = await self.client.request(method, path, json={})
+            self.assertEqual(response.status_code, 404, response.text)
+        for action in ("invite", "reclaim"):
+            response = await self.client.post("/mcp/play", json={"action": action})
+            self.assertEqual(response.status_code, 422, response.text)
+        response = await self.client.post(
+            "/mcp/play", json={"action": "join", "invite_code": "123456ABCDEF"}
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+        page = await self.client.get("/legacy")
+        self.assertNotIn("邀请联机", page.text)
+        self.assertNotIn("加入联机房间", page.text)
+        self.assertNotIn('id="inviteDialog"', page.text)
+
     async def test_gateway_replaces_forged_headers_and_room_body_identities(self):
         whoami = await self.client.get(
             "/api/whoami",

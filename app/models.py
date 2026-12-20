@@ -36,30 +36,7 @@ class CreateRoomBody(StrictBody):
         return value
 
 
-class InviteCreateBody(StrictBody):
-    game_options: dict[str, Any] | None = None
-    player_id: str | None = None
-    ai_players: list[str] | None = Field(default=None, max_length=5)
-    game_type: str
-    target_player_count: int = Field(ge=2, le=6)
-    stake: int = Field(default=0, ge=0)
-    timeout_takeover: bool | None = None
-    timeout_takeover_seconds: Literal[0, 90, 180] = 0
-
-    @field_validator("stake", mode="before")
-    @classmethod
-    def require_integer_stake(cls, value):
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("stake 必须是大于等于 0 的整数")
-        return value
-
-
-class InviteJoinBody(StrictBody):
-    player_id: str | None = None
-    invite_code: str = Field(min_length=1, max_length=32)
-
-
-class InviteStartBody(StrictBody):
+class StartRoomBody(StrictBody):
     player_id: str | None = None
     fill_with_npcs: bool = False
 
@@ -259,14 +236,11 @@ class McpPlayBody(BaseModel):
     game_options: dict | None = None
     model_config = ConfigDict(extra="forbid")
 
-    invite_code: str | None = Field(default=None, max_length=32, description="人类可用链接或邀请码加入；小机请使用邀请码。join 使用。")
-    timeout_takeover: bool | None = None
-    timeout_takeover_seconds: Literal[0, 90, 180] = 0
     display_name: str | None = Field(default=None, max_length=100)
     display_avatar: dict | None = None  # Loopback-only authenticated profile; not a public MCP field.
     action: Literal[
         "catalog", "rooms", "new", "rematch", "join", "move", "state", "resign", "leave", "accept", "reject",
-        "chips", "invite", "start", "chat", "reclaim", "cancel_wait",
+        "chips", "start", "chat", "cancel_wait",
     ]
     player_id: str = Field(min_length=1, max_length=80)
     opponent_id: str | None = Field(default=None, min_length=1, max_length=80)

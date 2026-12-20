@@ -1,4 +1,9 @@
-"""Private invitation lifecycle. All admission/start mutations are transactional."""
+"""Historical invitation fixtures and shared room/team helpers.
+
+The local application no longer registers remote invitation or takeover
+endpoints. These internal helpers retain the historical database behavior
+needed by rule tests and reading older saved rooms.
+"""
 import json
 import re
 import secrets

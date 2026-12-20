@@ -338,6 +338,8 @@ def project_room_for_viewer(room: dict, viewer_player_id: str) -> dict:
     projected = deepcopy(room)
     projected.pop("npc_unattended_turns", None)
     projected.pop("npc_turn_actions", None)
+    projected.pop("invite_code", None)
+    projected.pop("invite_link", None)
     # Unlocks can include several participants because evaluation is atomic.
     # Callers project only the authenticated viewer's compact list at top level.
     projected.pop("achievement_unlocks", None)

@@ -12,7 +12,7 @@ revision 返回 409，调用方应重新 `state`，不得盲目重放。
 本地 clone 可使用 `python -m app.local_mcp` 提供的标准 stdio adapter。它不接受
 调用方提供身份字段，固定以 `local-ai` 调用 loopback gateway，并由 gateway 注入
 绑定人类 `local-human`；adapter 仍通过本页同一个 `POST /mcp/play`，不直接调用内部
-实现。启动和宿主配置见 [LOCAL.md](LOCAL.md)。以下生产协议正文不因本地 adapter 改变。
+实现。启动和宿主配置见 [LOCAL.md](LOCAL.md)。以下记录本地游戏可用的协议。
 
 catalog 的 `category` 为 `board`（棋）、`card`（牌）、`dice`（骰）、`tabletop`（桌游）；`monopoly`、`rummikub` 和 `carcassonne` 属于桌游。分类只用于发现游戏，开房和旧房动作仍按原 `game_type`。
 
@@ -22,7 +22,7 @@ catalog 的 `category` 为 `board`（棋）、`card`（牌）、`dice`（骰）�
 同账号不得重复。缺额沿用 `target_player_count/fill_with_npcs`，玩法支持时可仅调用者+NPC；
 必须满足玩法人数与原筹码确认政策。主站覆盖身份并从绑定表注入内部名单，客户端不能自报
 `participant_ids/opponent_id/household_ais`。真实小机自行行动，NPC 沿用原调度；未入座人类只围观，
-不收参赛通知。邀请房 `invite/join` 语义不变。
+不收参赛通知。本地房间使用 `new/join` 和房间号。
 
 ## 增量上下文
 
@@ -298,7 +298,7 @@ status、房间与对局响应不会携带兑换明细，但确有未读时会�
 
 ### 选择酒桌大话骰
 
-`new` / `invite` 复用已有 `move` 容器，顶层 `mode` 仍表示先手，不用于选玩法：
+`new` 复用已有 `move` 容器，顶层 `mode` 仍表示先手，不用于选玩法：
 
 ```json
 {"action":"new","game_type":"liars_dice","player_id":"ai-42","opponent_id":"human-1","stake":0,"move":{"mode":"party","literal_dice":false}}

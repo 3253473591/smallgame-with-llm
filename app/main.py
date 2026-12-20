@@ -20,9 +20,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from .wait_control import wait_control, WaitCancelled, cancelled_response
 
-from .invites import create_invite, join_invite, start_invite, preview_invite, reclaim, has_targeted_chat
-from .takeover import TakeoverScheduler
-from .models import InviteCreateBody, InviteJoinBody, InviteStartBody
+from .invites import has_targeted_chat
+from .models import StartRoomBody
 from .database import init_db
 from .desktop_demo import is_kwx_review_demo, KWX_DEMO_OWNER
 from .full_state import LEGACY_GAMES, full_state_response
@@ -236,7 +235,6 @@ async def _schedule_current_system_npc(room: dict) -> bool:
     return await npc_turn_scheduler.schedule(room["room_id"])
 
 
-takeover_scheduler = TakeoverScheduler(revision_events.notify, _schedule_current_system_npc)
 rush_scheduler = RushScheduler(revision_events.notify, _schedule_current_system_npc)
 npc_turn_scheduler.rush_scheduler = rush_scheduler
 
@@ -246,11 +244,9 @@ async def lifespan(_app: FastAPI):
     init_db()
     await npc_turn_scheduler.start()
     await rush_scheduler.start()
-    await takeover_scheduler.start()
     try:
         yield
     finally:
-        await takeover_scheduler.shutdown()
         await rush_scheduler.shutdown()
         await npc_turn_scheduler.shutdown()
 
@@ -569,8 +565,8 @@ def _move_delta_response(
             payload["room_status"] = room["status"]
             payload.update(_terminal_fields(room, player_id))
         return payload
-    if (room.get("room_kind") == "invite" and room["status"] == "waiting") or liars_dice_setup.is_selecting(room):
-        payload = _invite_response(room, player_id)
+    if liars_dice_setup.is_selecting(room):
+        payload = _team_setup_response(room, player_id)
         raw_events = read_new_room_events(room["room_id"], player_id, mcp=True)
         payload["events"] = _compact_events(raw_events)
         return payload
@@ -894,7 +890,7 @@ def require(value, message: str):
 def trusted_human_player(request: Request) -> str:
     player_id = request.headers.get("X-Duel-Human-Player", "").strip()
     if not player_id:
-        raise DuelError("请从 toy.cedarstar.org 首页登录进入", 403)
+        raise DuelError("请通过本地启动脚本进入游戏平台", 403)
     return player_id
 
 
@@ -921,7 +917,7 @@ def _decode_proxy_json_header(request: Request, name: str) -> object | None:
             base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
         )
     except (ValueError, UnicodeError, json.JSONDecodeError):
-        raise DuelError("账号头像上下文无效，请从主站重新进入", 403)
+        raise DuelError("账号头像上下文无效，请重新启动本地游戏平台", 403)
 
 
 def _trusted_human_avatar(request: Request) -> dict | None:
@@ -947,9 +943,9 @@ def _trusted_bound_ais(request: Request) -> list[dict[str, object]]:
     try:
         value = _decode_proxy_json_header(request, "X-Duel-Bound-Ais")
     except DuelError:
-        raise DuelError("绑定小机身份上下文无效，请从主站重新进入", 403)
+        raise DuelError("绑定小机身份上下文无效，请重新启动本地游戏平台", 403)
     if not isinstance(value, list):
-        raise DuelError("绑定小机身份上下文无效，请从主站重新进入", 403)
+        raise DuelError("绑定小机身份上下文无效，请重新启动本地游戏平台", 403)
     machines: list[dict[str, object]] = []
     seen: set[str] = set()
     for item in value:
@@ -1219,7 +1215,7 @@ async def human_whoami(request: Request):
         return {
             "ok": True,
             "bound": False,
-            "message": "请从 toy.cedarstar.org 首页登录进入",
+            "message": "请通过本地启动脚本进入游戏平台",
             "rooms": [],
         }
     human_name = (
@@ -1309,10 +1305,10 @@ def _remember_team_ai_profile(room, body):
         "name":body.display_name, "avatar":_trusted_account_avatar(body.display_avatar)}})
 
 
-def _invite_response(room, player_id):
+def _team_setup_response(room, player_id):
     if mcp_minimal.enabled(room):
         return mcp_minimal.response(room['room_id'], player_id, consume=True, source_room=room)
-    message = "等待受邀玩家；人类可用链接或邀请码加入，小机请使用邀请码。"
+    message = "等待本地参赛者完成组队。"
     if liars_dice_setup.is_selecting(room):
         message = "手动组队中，可用 move={action:choose_team_seat,team:red或blue,seat:1起} 选择自己的座位并带 revision；20秒后房主可 start，未选者随机补位。"
     if room.get("room_ready"):
@@ -1324,62 +1320,23 @@ def _invite_response(room, player_id):
     return {"ok": True, "status": room["status"], "room_id": room["room_id"],
             "revision": room["revision"], "room_ready": room.get("room_ready", False),
             "room": project_room_for_viewer(room, player_id),
-            "invite_code": room.get("invite_code"), "invite_link": room.get("invite_link"),
             "message": message}
 
 
-@app.post("/api/invites")
-async def human_create_invite(request: Request, body: InviteCreateBody):
-    player = trusted_human_player(request)
-    room = create_invite(body.game_type, "human", player,
-                         game_options=body.game_options,
-                         target_player_count=body.target_player_count, stake=body.stake,
-                         timeout_takeover=body.timeout_takeover,
-                         timeout_takeover_seconds=body.timeout_takeover_seconds,
-                         ai_players=body.ai_players, trusted_bound_ais=_trusted_bound_ais(request),
-                         display_name=unquote(request.headers.get("X-Duel-Human-Name", "")))
-    room = _remember_team_web_profiles(room, request)
-    return human_response(room, "邀请房已创建", player)
-
-
-@app.get("/api/invites/{invite_code}")
-async def human_preview_invite(invite_code: str, request: Request):
-    trusted_human_player(request)
-    return {"ok": True, "invitation": preview_invite(invite_code)}
-
-
-@app.post("/api/invites/join")
-async def human_join_invite(request: Request, body: InviteJoinBody):
-    player = trusted_human_player(request)
-    room = join_invite(body.invite_code, "human", player,
-                       display_name=unquote(request.headers.get("X-Duel-Human-Name", "")))
-    revision_events.notify(room["room_id"])
-    room = _remember_team_web_profiles(room, request)
-    return human_response(room, "已加入邀请房，等待房主开局", player)
-
-
 @app.post("/api/rooms/{room_id}/start")
-async def human_start_invite(room_id: str, request: Request, body: InviteStartBody):
+async def human_start_team_setup(room_id: str, request: Request, body: StartRoomBody):
     player = trusted_human_player(request)
-    start = start_invite if get_room(room_id).get("room_kind") == "invite" else liars_dice_setup.start_regular
-    room = start(room_id, "human", player, fill_with_npcs=body.fill_with_npcs)
+    room = liars_dice_setup.start_regular(room_id, "human", player, fill_with_npcs=body.fill_with_npcs)
     revision_events.notify(room_id)
     await _schedule_current_system_npc(room)
     return human_response(room, "分组与座位已确定，游戏开始", player)
-
-
-@app.post("/api/rooms/{room_id}/reclaim")
-async def human_reclaim(room_id: str, request: Request):
-    player = trusted_human_player(request)
-    room = reclaim(room_id, "human", player)
-    return human_response(room, "已接回；已完成的代操作不回滚", player)
 
 
 @app.post("/api/rooms")
 async def human_create(request: Request, body: CreateRoomBody):
     trusted_human = request.headers.get("X-Duel-Human-Player")
     if not trusted_human:
-        raise DuelError("请从 toy.cedarstar.org 首页登录进入", 403)
+        raise DuelError("请通过本地启动脚本进入游戏平台", 403)
     if body.player_id != trusted_human:
         raise DuelError("人类身份与主站注入身份不一致", 403)
     selected_ais = list(body.ai_players or [])
@@ -1526,7 +1483,7 @@ async def human_invitation_decision(
 @app.post("/api/rooms/{room_id}/join")
 async def human_join(room_id: str, request: Request, body: JoinRoomBody):
     if body.player_id != trusted_human_player(request):
-        raise DuelError("player_id 与主站认证的人类身份不匹配", 403)
+        raise DuelError("player_id 与本地人类身份不匹配", 403)
     room = join_room(
         room_id,
         "human",
@@ -1665,7 +1622,7 @@ async def human_state(
 @app.post("/api/rooms/{room_id}/move")
 async def human_move(room_id: str, request: Request, body: MoveBody):
     if body.player_id != trusted_human_player(request):
-        raise DuelError("player_id 与主站认证的人类身份不匹配", 403)
+        raise DuelError("player_id 与本地人类身份不匹配", 403)
     move = body.move
     if move is None:
         move = {
@@ -1693,7 +1650,7 @@ async def human_move(room_id: str, request: Request, body: MoveBody):
             and acknowledgement_room["board_state"].get("mode") != "party"):
         human_player_id = trusted_human_player(request)
         if body.player_id != human_player_id:
-            raise DuelError("player_id 与主站认证的人类身份不匹配", 403)
+            raise DuelError("player_id 与本地人类身份不匹配", 403)
         room = acknowledge_liars_dice_round(
             room_id,
             human_player_id,
@@ -1724,7 +1681,7 @@ async def human_move(room_id: str, request: Request, body: MoveBody):
 @app.post("/api/rooms/{room_id}/messages")
 async def human_message(room_id: str, request: Request, body: MessageBody):
     if body.player_id != trusted_human_player(request):
-        raise DuelError("player_id 与主站认证的人类身份不匹配", 403)
+        raise DuelError("player_id 与本地人类身份不匹配", 403)
     room = post_message(
         room_id,
         "human",
@@ -1742,7 +1699,7 @@ async def human_message(room_id: str, request: Request, body: MessageBody):
 @app.post("/api/rooms/{room_id}/resign")
 async def human_resign(room_id: str, request: Request, body: ResignBody):
     if body.player_id != trusted_human_player(request):
-        raise DuelError("player_id 与主站认证的人类身份不匹配", 403)
+        raise DuelError("player_id 与本地人类身份不匹配", 403)
     room = resign(
         room_id,
         "human",
@@ -1840,7 +1797,7 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
         raise DuelError("system NPC 不是可认证账号，不能通过 MCP 冒充", 403)
     if body.full_state and body.action != "state":
         raise DuelError("full_state 只适用于 state 动作")
-    if body.game_options is not None and (body.action not in {"new", "invite"} or body.game_type != "ka_wu_xing"):
+    if body.game_options is not None and (body.action != "new" or body.game_type != "ka_wu_xing"):
         raise DuelError("game_options 仅用于创建卡五星房间，房规开局后不可修改")
     if body.action == "catalog":
         return {
@@ -1876,22 +1833,9 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
     if body.action == "chips":
         return _mcp_chips(body)
 
-    if body.action == "invite":
-        room = create_invite(require(body.game_type, "invite 需要 game_type"), "ai", body.player_id,
-                             game_options=body.move if body.game_type == "liars_dice" else body.game_options,
-                             target_player_count=body.target_player_count, stake=body.stake,
-                             timeout_takeover=body.timeout_takeover,
-                             timeout_takeover_seconds=body.timeout_takeover_seconds,
-                             display_name=body.display_name)
-        return _invite_response(_remember_team_ai_profile(room, body), body.player_id)
-    if body.action == "join" and body.invite_code:
-        room = join_invite(body.invite_code, "ai", body.player_id, display_name=body.display_name)
-        revision_events.notify(room["room_id"])
-        return _invite_response(_remember_team_ai_profile(room, body), body.player_id)
     if body.action == "start":
         room_id = require(body.room_id, "start 需要 room_id")
-        start = start_invite if get_room(room_id).get("room_kind") == "invite" else liars_dice_setup.start_regular
-        room = start(room_id, "ai", body.player_id, fill_with_npcs=body.fill_with_npcs)
+        room = liars_dice_setup.start_regular(room_id, "ai", body.player_id, fill_with_npcs=body.fill_with_npcs)
         revision_events.notify(room["room_id"])
         await _schedule_current_system_npc(room)
         return _bootstrap_ai_response(room, body.player_id, "分组与座位已确定，游戏开始")
@@ -1900,10 +1844,6 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
         room = post_message(room_id, "ai", body.player_id, require(body.message, "chat 需要 message"))
         revision_events.notify(room_id)
         return _move_delta_response(room, body.player_id, consume_events=True)
-    if body.action == "reclaim":
-        room = reclaim(require(body.room_id, "reclaim 需要 room_id"), "ai", body.player_id)
-        return _move_delta_response(room, body.player_id, consume_events=True)
-
     if body.action == "new":
         ordered_participants = None
         if not body.include_human:
@@ -2016,7 +1956,7 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
         if room["status"] == "playing":
             return _bootstrap_ai_response(room, body.player_id, message)
         if liars_dice_setup.is_selecting(room):
-            return _invite_response(_remember_team_ai_profile(room, body), body.player_id)
+            return _team_setup_response(_remember_team_ai_profile(room, body), body.player_id)
         return _pending_ai_response(room, body.player_id, message)
 
     room_id = require(body.room_id, f"{body.action} 动作需要 room_id")
@@ -2078,7 +2018,7 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
         await _schedule_current_system_npc(rematch)
         message = f"AI 已发起权威重赛，房间 {rematch['room_id']}。"
         if liars_dice_setup.is_selecting(rematch):
-            return _invite_response(_remember_team_ai_profile(rematch, body), body.player_id)
+            return _team_setup_response(_remember_team_ai_profile(rematch, body), body.player_id)
         return (
             _bootstrap_ai_response(rematch, body.player_id, message)
             if rematch["status"] == "playing"
@@ -2245,7 +2185,7 @@ async def _mcp_play_impl(body: McpPlayBody, wait_lease=None):
     if move.get("action") == "choose_team_seat":
         room = liars_dice_setup.choose_seat(room_id, "ai", body.player_id, move, body.revision)
         revision_events.notify(room_id)
-        return _invite_response(_remember_team_ai_profile(room, body), body.player_id)
+        return _team_setup_response(_remember_team_ai_profile(room, body), body.player_id)
     room = play_move(
         room_id, "ai", body.player_id, move, message=body.message,
         expected_revision=body.revision,
@@ -2348,7 +2288,7 @@ async def mcp_play(body: McpPlayBody):
             lease.check()
         _ack_mcp_response_notifications(payload, body)
         minimal = payload.get("protocol") == mcp_minimal.VERSION
-        if body.room_id and payload.get("status") != "cancelled" and body.action in {"state", "move", "chat", "resign", "leave", "reclaim"}:
+        if body.room_id and payload.get("status") != "cancelled" and body.action in {"state", "move", "chat", "resign", "leave"}:
             room = get_room(body.room_id, "ai", body.player_id)
             minimal = mcp_minimal.enabled(room)
         if minimal:

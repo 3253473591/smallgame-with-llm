@@ -103,6 +103,8 @@ phases:
     tasks:
       - id: P0-01
         status: complete
+        commit: b0aff55
+        publish_status: ready_for_push
         title: 建立 React 前端基础设施和分类大厅
         scope: [Vite, TypeScript, 游戏注册目录, 分类导航, 游戏卡片, 角色席位, 公共对局组件]
         acceptance:
@@ -116,7 +118,7 @@ phases:
           - 运行时目录分类为棋类 14、牌类 13、骰子类 2、桌游 6，炸飞机归桌游
           - 现有参考项目源码复制完成，后续逐步迁移现有游戏界面
       - id: P0-02
-        status: pending
+        status: complete
         title: 删除联机功能
         depends_on: [P0-01]
         scope:
@@ -127,6 +129,11 @@ phases:
         acceptance:
           - 首页、路由、后端和 MCP 都不存在可创建或加入远程真人联机房间的入口
           - 本地多人 AI 桌型与现有本地 MCP 功能仍可运行
+        verification:
+          - 本地 gateway 8 个测试和本地 MCP 9 个测试通过
+          - 旧联机 HTTP 路由返回 404，MCP invite/reclaim 或 invite_code 参数被拒绝
+          - Chrome Playwright 验证页面无联机入口且本地人机对局可以创建
+          - 保留旧联机数据结构与历史测试数据构造助手供旧记录兼容；其服务入口及自动超时接管调度已移除
       - id: P0-03
         status: pending
         title: 统一 AI 接口与角色系统
