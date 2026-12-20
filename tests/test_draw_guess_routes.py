@@ -14,6 +14,18 @@ for _name, _value in _saved_environment.items():
 
 
 class DrawGuessRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_game_and_drawing_theme_stylesheets_are_served(self):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 1234)),
+            base_url="http://127.0.0.1",
+        ) as client:
+            for url in ("/static/unified.css?v=1.0.0", "/unified.css"):
+                with self.subTest(url=url):
+                    response = await client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("text/css", response.headers["content-type"])
+                    self.assertIn("var(--sg-", response.text)
+
     async def test_catalog_includes_drawing_game(self):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 1234)),

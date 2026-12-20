@@ -1143,6 +1143,15 @@ async def styles():
     )
 
 
+@app.get("/static/unified.css", include_in_schema=False)
+async def unified_styles():
+    return FileResponse(
+        ROOT / "static" / "unified.css",
+        media_type="text/css",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/static/app.js", include_in_schema=False)
 async def javascript():
     return Response(
