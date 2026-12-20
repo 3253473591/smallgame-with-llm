@@ -29,6 +29,7 @@ OPERATIONS = {
     "mcp/status": ("POST",),
     "mcp/next": ("POST",),
     "mcp/submit": ("POST",),
+    "mcp/preview-drawing": ("POST",),
 }
 
 PUBLIC_PAGES = {"help.html", "avatar.html", "characters.html", "production.html"}

@@ -74,7 +74,11 @@ test('two standard stdio MCP clients play a real relay, receiving only their tas
     const saved=await api('/api/config',{players:[{...initial.players[0],apiKey:''},players[1]]});
     assert.equal(saved.players.length,2);assert(saved.players.every(p=>p.hasKey&&p.provider==='mcp'));
     await Promise.all(clients.map(({client,transport})=>client.connect(transport)));
-    for(const {client} of clients)assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),['player_status','submit_response','wait_for_task']);
+    for(const {client} of clients)assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),['player_status','submit_response','validate_drawing_ops','wait_for_task']);
+    const previewRes=await call(0,'validate_drawing_ops',{edit:JSON.stringify({protocolVersion:2,ops:[{op:'add',shape:{type:'ellipse',x:500,y:300,rx:50,ry:50,color:'#222',width:5}}]})});
+    assert.equal(read(previewRes).protocolVersion,2);
+    assert.equal(read(previewRes).shapeCount,1);
+    assert(previewRes.content.some(c=>c.type==='image'&&c.mimeType==='image/png'));
     assert.equal(read(await call(0,'player_status')).playerId,players[0].id);
     assert.equal(read(await call(0,'wait_for_task',{waitSeconds:0})).status,'waiting');
     const rejected=await fetch(base+'/api/mcp/status',{method:'POST',headers:{'Content-Type':'application/json','x-game-request':'1',Authorization:`Bearer ${players[1].apiKey}`},body:JSON.stringify({playerId:players[0].id})});

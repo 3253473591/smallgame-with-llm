@@ -345,3 +345,11 @@ dialog.panel-drawer[open]{display:flex;flex-direction:column;animation:drawer-ri
 @media(min-width:2000px){.banter-help{font-size:16px}.banter-input-row select{font-size:18px}}
 
 .roster-options{display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex-basis:100%;margin-top:7px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}.roster-options button{padding:5px 10px;font-size:12px}
+
+/* P1-03 Studio Drawing Toolbar */
+.studio-toolbar{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.studio-toolbar .tool-group,.studio-toolbar .tool-row-secondary,.studio-toolbar .selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.studio-toolbar .tool.selected{background:#2563eb;color:#fff;border-color:#1d4ed8}
+.studio-toolbar .color-picker-control input[type="color"]{width:28px;height:28px;border:1px solid #cbd5e1;border-radius:6px;padding:1px;cursor:pointer;background:transparent}
+.studio-toolbar .fill-toggle-control{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#334155;cursor:pointer}
+.studio-toolbar .selection-bar{padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1e3a8a}

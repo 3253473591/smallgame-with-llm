@@ -17,6 +17,8 @@ import {HINT_MODES,normalizeHintMode} from './public/visual-hints.mjs';
 import {RecordingStore} from './lib/recording.mjs';
 import {productionFiles,characterFiles,zipFiles} from './lib/production-export.mjs';
 import {McpPlayers,authenticateMcpPlayer,validMcpKey} from './lib/mcp-players.mjs';
+import {previewDrawingEdit} from './lib/drawing-response.mjs';
+import {parseJSON} from './lib/shapes.mjs';
 import {configureApiProxies} from './lib/api-proxy.mjs';
 
 const ROOT=dirname(fileURLToPath(import.meta.url)),LOCAL=process.env.DRAW_GUESS_DATA_DIR||join(ROOT,'.local');
@@ -91,6 +93,11 @@ const server=http.createServer(async(req,res)=>{
         return json(res,{task});
       }
       if(path==='/api/mcp/submit')return json(res,mcpPlayers.submit(player,data.taskId,data.response));
+      if(path==='/api/mcp/preview-drawing'){
+        const edit=typeof data.edit==='string'?parseJSON(data.edit):data.edit;
+        const previous=Array.isArray(data.previous)?data.previous:[];
+        return json(res,{ok:true,...previewDrawingEdit(edit,previous)});
+      }
       return json(res,{error:'未找到。'},404);
     }
     const s=session(req,res);

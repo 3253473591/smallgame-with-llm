@@ -221,6 +221,8 @@ phases:
           - Playwright 实机浏览器验证：默认人机陪玩/休闲四档全开、切换 AI 对弈默认专家且休闲/进阶置灰、极限井字棋纯 AI 对弈自动完局并刷新保持配置
       - id: P1-02
         status: complete
+        commit: 59a6361
+        publish_status: pushed
         title: 对局记录与 AI 复盘
         depends_on: [P1-01]
         scope:
@@ -237,7 +239,7 @@ phases:
           - 15 项测试（含 test_review_and_replay.py、test_difficulty_and_ai_vs_ai.py 及 test_hidden_information_audit.py）全部通过，验证德州扑克手牌与炸飞机布阵隐藏信息不泄露
           - Playwright 实机浏览器验证：完赛后从 /?history=1 重新打开复盘、生成复盘报告、点击「定位第 4 步」跳转并刷新保持已保存复盘
       - id: P1-03
-        status: pending
+        status: complete
         title: 升级内置画板及 AI 绘图
         depends_on: [P0-05]
         scope:
@@ -250,6 +252,12 @@ phases:
           - 新画板支持以上编辑功能且能实时用于玩家绘画
           - AI 绘画能读取当前渲染结果并提交经过校验的增量修改
           - 旧绘画记录和 JSON 笔画继续能够播放与导出
+        verification:
+          - draw_guess/lib/shapes.mjs 与 public/drawing.mjs 升级至版本化绘画协议 v2（protocolVersion: 2 + ops），支持自由画笔/铅笔/马克笔/喷枪/橡皮、二次/三次贝塞尔曲线、扫描线区域填充、局部 replace/remove/transform/append 操作与完整撤销/重做，100% 兼容 v1 JSON 笔画与旧录像导出
+          - draw_guess/lib/drawing-response.mjs 新增 AI 渲染反馈（基于 @napi-rs/canvas 渲染当前 PNG 并校验 v2 增量修改）与 previewDrawingEdit 预览接口
+          - draw_guess/mcp-server.mjs、server.mjs 与 app/draw_guess_routes.py 接入 MCP 工具 validate_drawing_ops（/api/mcp/preview-drawing），返回规则校验结果与真实 PNG 反馈图
+          - frontend/src/draw-layout.tsx、draw_guess/public/app.mjs 与 drawing-playback.mjs 集成全套画板工具（画笔/铅笔/马克笔/喷枪/橡皮、调色板/自定义取色/吸管取色、直线/曲线/矩形/椭圆/多边形/填充、选区移动/缩放/旋转/删除、画布平移与视图重置、撤销/重做及分步回放），Vite + TypeScript 构建通过
+          - draw_guess 完整测试套件 185 项通过（含新增 studio-protocol-v2.test.mjs 与 stdio MCP validate_drawing_ops 端到端测试）、3 项跳过、0 项失败；test_draw_guess_routes 2 项通过
       - id: P1-04
         status: pending
         title: 统一启动、数据迁移与回归测试

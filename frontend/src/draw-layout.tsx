@@ -61,9 +61,51 @@ export function DrawLayout() {
     <div className="canvas-caption" id="canvasCaption">
     </div>
     </div>
-          <div className="toolbar" id="toolbar">
-    <div className="colors" id="colors">
-    </div><span className="tool-divider"></span><label className="size-control">粗细 <input id="brushSize" type="range" min="2" max="22" defaultValue="5" aria-label="画笔粗细" /></label><button id="eraserButton" className="tool">橡皮</button><button id="undoButton" className="tool">撤销</button><button id="clearButton" className="tool">清空</button>
+          <div className="toolbar studio-toolbar" id="toolbar">
+    <div className="tool-group" id="toolButtons" role="toolbar" aria-label="绘图工具">
+      <button type="button" className="tool selected" data-tool="pen" aria-pressed="true" title="自由画笔">画笔</button>
+      <button type="button" className="tool" data-tool="pencil" aria-pressed="false" title="铅笔">铅笔</button>
+      <button type="button" className="tool" data-tool="marker" aria-pressed="false" title="马克笔">马克笔</button>
+      <button type="button" className="tool" data-tool="spray" aria-pressed="false" title="喷枪">喷枪</button>
+      <button id="eraserButton" type="button" className="tool" data-tool="eraser" aria-pressed="false" title="橡皮">橡皮</button>
+      <span className="tool-divider"></span>
+      <button type="button" className="tool" data-tool="straight" aria-pressed="false" title="直线">直线</button>
+      <button type="button" className="tool" data-tool="curve" aria-pressed="false" title="曲线">曲线</button>
+      <button type="button" className="tool" data-tool="rect" aria-pressed="false" title="矩形">矩形</button>
+      <button type="button" className="tool" data-tool="ellipse" aria-pressed="false" title="椭圆">椭圆</button>
+      <button type="button" className="tool" data-tool="polygon" aria-pressed="false" title="多边形（双击闭合）">多边形</button>
+      <button type="button" className="tool" data-tool="fill" aria-pressed="false" title="区域填充">填充</button>
+      <button type="button" className="tool" data-tool="eyedropper" aria-pressed="false" title="取色器">取色</button>
+      <span className="tool-divider"></span>
+      <button type="button" className="tool" data-tool="select" aria-pressed="false" title="框选并移动/缩放/旋转">选区</button>
+      <button type="button" className="tool" data-tool="pan" aria-pressed="false" title="平移画布视角">平移</button>
+    </div>
+    <div className="tool-row-secondary">
+      <div className="colors" id="colors"></div>
+      <label className="color-picker-control" title="自定义取色">
+        <input id="customColor" type="color" defaultValue="#202633" aria-label="自定义颜色" />
+      </label>
+      <label className="fill-toggle-control" title="几何图形自动填充当前颜色">
+        <input id="shapeFillToggle" type="checkbox" /> 填色
+      </label>
+      <span className="tool-divider"></span>
+      <label className="size-control">粗细 <input id="brushSize" type="range" min="1" max="45" defaultValue="5" aria-label="画笔粗细" /></label>
+      <button id="undoButton" type="button" className="tool">撤销</button>
+      <button id="redoButton" type="button" className="tool">重做</button>
+      <button id="clearButton" type="button" className="tool">清空</button>
+    </div>
+    <div id="selectionBar" className="selection-bar" hidden>
+      <span id="selectionCount">已选 0 个图形</span>
+      <button id="scaleUpButton" type="button" className="tool">放大</button>
+      <button id="scaleDownButton" type="button" className="tool">缩小</button>
+      <button id="rotateButton" type="button" className="tool">旋转 15°</button>
+      <button id="deleteSelectionButton" type="button" className="tool">删除选中</button>
+      <button id="clearSelectionButton" type="button" className="tool">取消选区</button>
+    </div>
+    <div id="panBar" className="selection-bar" hidden>
+      <span>画布已平移</span>
+      <button id="resetPanButton" type="button" className="tool">重置视图</button>
+    </div>
     </div>
           <div className="playback-controls" id="playbackControls" hidden><span id="playbackStatus" role="status"></span><button id="finishDrawingButton">直接看完整画面</button>
     </div>

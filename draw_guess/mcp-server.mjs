@@ -56,4 +56,19 @@ server.registerTool('submit_response',{
   annotations:{readOnlyHint:false,idempotentHint:false,destructiveHint:false,openWorldHint:false}
 },async(args,extra)=>textResult(await request('submit',args,extra.signal)));
 
+server.registerTool('validate_drawing_ops',{
+  description:'在游戏规则下校验并预览 v1/v2 绘图指令（支持 shapes、undo/append 或 protocolVersion:2 的 ops 局部修改），返回校验结果与当前画布渲染 PNG 反馈图。',
+  inputSchema:{
+    edit:z.string().min(2).max(1_000_000),
+    previous:z.array(z.record(z.unknown())).max(450).optional()
+  },
+  annotations:{readOnlyHint:true,openWorldHint:false}
+},async({edit,previous=[]},extra)=>{
+  const preview=await request('preview-drawing',{edit,previous},extra.signal);
+  const content=[{type:'text',text:JSON.stringify({ok:true,protocolVersion:preview.protocolVersion,shapeCount:preview.shapeCount})}];
+  const match=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(preview.image||'');
+  if(match)content.push({type:'image',mimeType:'image/png',data:match[1]});
+  return {content};
+});
+
 await server.connect(new StdioServerTransport());
