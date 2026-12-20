@@ -1,5 +1,6 @@
 """Only isolated state and temporary SQLite; no live service or database access."""
 
+from contextlib import closing
 import asyncio
 from collections import Counter
 from copy import deepcopy
@@ -629,10 +630,11 @@ print(json.dumps(framework.get_room(sys.argv[1])['board_state']))
             else:
                 self.fail("real NPC controller did not finish")
         self.assertGreater(npc_turns, 0)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             completed = conn.execute("SELECT COUNT(*) FROM npc_decisions WHERE status='completed'").fetchone()[0]
         self.assertEqual(completed, npc_turns)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     def test_internal_mcp_invite_join_state_move_and_web_identity(self):
         async def scenario():
             import httpx

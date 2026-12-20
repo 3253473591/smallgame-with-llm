@@ -700,7 +700,7 @@ class NpcHttpRuntimeContractTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(latest['revision'] - updated['revision'], 24)
                 self.assertEqual(latest['npc_unattended_turns'], 8)
 
-    async def test_http_reclaim_does_not_replenish_unattended_budget(self):
+    async def test_removed_http_reclaim_does_not_replenish_unattended_budget(self):
         plugin = GAMES[DummyNpcMultiplayer.game_type]
         room = self.create_room(first_player_id='npc:bright')
         rid = room['room_id']
@@ -708,7 +708,7 @@ class NpcHttpRuntimeContractTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await self.drain_with_framework(rid), 'limit')
             before = framework.get_room(rid)['revision']
             response = await self.client.post(f'/api/rooms/{rid}/reclaim', headers=self.headers())
-            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.status_code, 404, response.text)
             self.assertEqual(await self.drain_with_framework(rid), 'limit')
             latest = framework.get_room(rid)
             self.assertEqual(latest['revision'], before)

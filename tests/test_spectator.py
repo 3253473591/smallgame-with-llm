@@ -215,5 +215,8 @@ class SpectatorTests(unittest.IsolatedAsyncioTestCase):
         ]:
             with self.subTest(action=action, body=body):
                 response = await self.client.post(f"/api/rooms/{room['room_id']}/{action}", json=body, headers=self.headers())
-                self.assertIn(response.status_code, (400, 403, 409), response.text)
+                if action == 'reclaim':
+                    self.assertEqual(response.status_code, 404, response.text)
+                else:
+                    self.assertIn(response.status_code, (400, 403, 409), response.text)
         self.assertEqual(self.dump(), before)

@@ -26,7 +26,7 @@ FIXTURES = Path(__file__).with_name("desktop_demo_states.json")
 
 
 def fixtures():
-    payload = json.loads(FIXTURES.read_text())
+    payload = json.loads(FIXTURES.read_text(encoding="utf-8"))
     assert payload["batch"] == DEMO_BATCH and payload["owner"] == DEMO_OWNER
     rooms = payload["rooms"]
     assert {e["room"]["room_id"] for e in rooms} == set(DEMO_ROOMS.values()) and len(rooms) == 7

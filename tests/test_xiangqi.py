@@ -236,35 +236,37 @@ class XiangqiFrameworkTests(unittest.TestCase):
         database.init_db()
         self.game = GAMES["xiangqi"]
 
-    def test_catalog_keeps_no_npc_fill_and_accepts_two_real_participants(self):
+    def test_catalog_supports_local_npc_and_legacy_two_participant_games(self):
         item = next(
             item for item in game_catalog()
             if item["game_type"] == "xiangqi"
         )
         self.assertEqual(item["allowed_player_counts"], [2])
-        self.assertFalse(item["supports_npcs"])
+        self.assertTrue(item["supports_npcs"])
+        self.assertTrue(item["uses_local_npc_strategy"])
         self.assertTrue(item["supports_stakes"])
-        with self.assertRaisesRegex(framework.DuelError, "未启用 NPC"):
-            framework.create_room(
-                "xiangqi",
-                "human_first",
-                "human",
-                "human-npc",
-                "npc:test",
-                ordered_participants=[
-                    {
-                        "player_id": "human-npc",
-                        "role": "human",
-                        "participant_kind": "human",
-                    },
-                    {
-                        "player_id": "npc:test",
-                        "role": "ai",
-                        "participant_kind": "system_npc",
-                        "npc_persona_id": "test",
-                    },
-                ],
-            )
+        npc_room = framework.create_room(
+            "xiangqi",
+            "human_first",
+            "human",
+            "human-npc",
+            "npc:test",
+            ordered_participants=[
+                {
+                    "player_id": "human-npc",
+                    "role": "human",
+                    "participant_kind": "human",
+                },
+                {
+                    "player_id": "npc:test",
+                    "role": "ai",
+                    "participant_kind": "system_npc",
+                    "npc_persona_id": "test",
+                },
+            ],
+        )
+        self.assertEqual(npc_room["status"], "playing")
+        self.assertEqual({p["participant_kind"] for p in npc_room["participants"]}, {"human", "system_npc"})
         room = framework.create_room(
             "xiangqi", "human_first", "human", "human-one", "human-two",
             ordered_participants=[

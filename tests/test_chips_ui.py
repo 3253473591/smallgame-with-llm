@@ -632,7 +632,9 @@ assert.deepEqual(JSON.parse(calls[0].options.body), {{category: "exchange"}});
 assert.equal(published, 1);
 """
         completed = subprocess.run(
-            [NODE, "--input-type=module", "-e", harness],
+            [NODE, "--input-type=module", "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -863,7 +865,9 @@ assert.equal(elements.checkInButton.classList.contains("hidden"), false);
 assert.equal(elements.bankruptcyButton.classList.contains("hidden"), false);
 """
         completed = subprocess.run(
-            [NODE, "--input-type=module", "-e", harness],
+            [NODE, "--input-type=module", "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1038,7 +1042,9 @@ main().catch((error) => {{
 }});
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,

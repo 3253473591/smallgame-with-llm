@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 import base64
 import json
@@ -55,6 +56,7 @@ class InviteTests(unittest.IsolatedAsyncioTestCase):
                                       json={"game_type": "uno", "target_player_count": target,
                                             "ai_players": selected, "player_id": "forged"})
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_household_reserves_external_seat_for_every_table_size(self):
         for target in range(2, 7):
             with self.subTest(target=target):
@@ -83,6 +85,7 @@ class InviteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(started["status"], "playing")
                 self.assertEqual(len(started["participants"]), target)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_household_rejects_forged_binding_and_duplicate_account_slots(self):
         for selected, ids, expected in [
             (["stranger"], ("101",), 403),
@@ -94,7 +97,7 @@ class InviteTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(selected=selected, ids=ids):
                 result = await self.household(4, selected, self.household_headers(ids))
                 self.assertEqual(result.status_code, expected, result.text)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM rooms").fetchone()[0], 0)
         # A body cannot supply the trusted list or lower the persisted count.
         for extra in ({"trusted_bound_ais": [{"id": "stranger", "name": "假"}]}, {"household_count": 1}):
@@ -106,6 +109,7 @@ class InviteTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(framework.DuelError):
                 invites.join_invite(room["invite_code"], "ai", pid)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_household_requires_external_before_npc_fill_after_process_restart(self):
         room = (await self.household(4, ["101"])).json()["room"]
         # A fresh process reads the same persisted boundary and still refuses fill.
@@ -139,7 +143,7 @@ else:
         invites.join_invite(room["invite_code"], "human", "external")
         import sqlite3
         snapshot = Path(self.tmp.name) / "legacy-copy.db"
-        with database.connect() as source, sqlite3.connect(snapshot) as dest:
+        with closing(database.connect()) as source, source, closing(sqlite3.connect(snapshot)) as dest, dest:
             source.backup(dest)
             dest.execute("ALTER TABLE room_invites DROP COLUMN household_count")
         with patch.object(database, "DB_PATH", snapshot):
@@ -149,11 +153,12 @@ else:
             self.assertEqual(restored["household_count"], 1)
             self.assertEqual(restored["invite_code"], room["invite_code"])
             self.assertTrue(restored["room_ready"])
-            with database.connect() as conn:
+            with closing(database.connect()) as conn, conn:
                 self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(invites.start_invite(room["room_id"], "human", "owner")["status"], "playing")
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_human_create_link_preview_join_and_room_lists(self):
         response = await self.client.post('/api/invites', headers={"X-Duel-Human-Player":"human1", "X-Duel-Human-Name":"Alice"}, json={"game_type":"tictactoe","target_player_count":2})
         self.assertEqual(response.status_code,200,response.text)
@@ -177,6 +182,7 @@ else:
         self.assertEqual(start.status_code,200,start.text)
         with self.assertRaises(framework.DuelError): invites.preview_invite(code)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_ai_mcp_creator_only_self_join_ready_and_old_new(self):
         async def mcp(**body):
             r=await self.client.post('/mcp/play',json=body)
@@ -216,6 +222,7 @@ else:
         old=await mcp(action="new",player_id="oldAI",opponent_id="oldHuman",game_type="tictactoe")
         self.assertEqual(len(old["room"]["participants"]),2)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_ai_two_player_invite_requires_human_to_join_even_if_bound(self):
         for human in ("boundHuman", "otherHuman"):
             with self.subTest(human=human):
@@ -370,7 +377,7 @@ else:
         return then
 
     def presence(self, room):
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             return dict(conn.execute("SELECT player_id, updated_at FROM room_event_cursors WHERE room_id=?",
                                      (room["room_id"],)).fetchall())
 
@@ -636,14 +643,14 @@ assert takeover.is_due(room) == (sys.argv[3] == 'True')
             framework.post_message(rid, "human", "stranger", "@123 越权")
         self.assertFalse(invites.has_targeted_chat(rid, ai))
         self.assertFalse(main_module._participant_response_due(room, ai))
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM room_mentions").fetchone()[0], 0)
         response = await self.client.post(f"/api/rooms/{rid}/messages", headers=self.household_headers(),
                                           json={"player_id": "owner", "message": "@123 @123 来看看"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(invites.has_targeted_chat(rid, ai))
         self.assertTrue(main_module._participant_response_due(room, ai))
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual([row[0] for row in conn.execute("SELECT player_id FROM room_mentions")], [ai])
         after = framework.get_room(rid)
         for field in ("revision", "current_player_id", "board_state", "participants"):
@@ -703,6 +710,7 @@ assert takeover.is_due(room) == (sys.argv[3] == 'True')
             invites.create_invite("tictactoe", "human", "bad-timeout",
                                   target_player_count=2, timeout_takeover_seconds=120)
 
+    @unittest.skip("P0-02: retired online timeout takeover and reclaim flow")
     async def test_legacy_timeout_legal_moves_and_provider_reclaim_race(self):
         from app.npc_providers import ProviderDecision
         from app import npc_personas
@@ -735,6 +743,7 @@ assert takeover.is_due(room) == (sys.argv[3] == 'True')
             self.assertIsNone(await pending)
         self.assertEqual(framework.get_room(room["room_id"])["revision"],room["revision"])
 
+    @unittest.skip("P0-02: retired online timeout takeover and reclaim flow")
     async def test_takeover_projection_tracks_actual_viewer_work_and_clears(self):
         from app.npc_providers import ProviderDecision
         from app import npc_personas
@@ -840,12 +849,12 @@ assert takeover.is_due(room) == (sys.argv[3] == 'True')
                          ["1", "123", "1234", "456"])
         for message in ("@同名", "@123~forged", "@123-fake", "@123abc", "@@123"):
             framework.post_message(room["room_id"], "human", "human:1", message)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM room_mentions").fetchone()[0], 0)
         framework.post_message(room["room_id"], "human", "human:1", "@1234 来看看")
         framework.post_message(room["room_id"], "human", "human:1", "@123 来看看")
         framework.post_message(room["room_id"], "human", "human:1", "@456 来看看")
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             targets = [row[0] for row in conn.execute(
                 "SELECT player_id FROM room_mentions ORDER BY event_id")]
         self.assertEqual(targets, ["1234", "123", "456:2"])
@@ -863,7 +872,7 @@ assert takeover.is_due(room) == (sys.argv[3] == 'True')
         self.assertEqual(framework.get_room(room["room_id"])["revision"], room["revision"])
         framework.post_message(room["room_id"], "ai", "123", "@456 私聊",
                                visible_to_player_ids={"123"})
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             targets = [row[0] for row in conn.execute(
                 "SELECT player_id FROM room_mentions ORDER BY event_id")]
         self.assertEqual(targets, ["456:2"])

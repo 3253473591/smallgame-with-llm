@@ -1,4 +1,5 @@
 """Combined Monopoly decisions, using temporary SQLite and mocked providers."""
+from contextlib import closing
 import asyncio
 import json
 import tempfile
@@ -111,7 +112,7 @@ class MonopolyNpcTests(unittest.IsolatedAsyncioTestCase):
             room = self.next_npc_turn(result.room)
         self.assertEqual(len(provider.requests), 4)
         self.assertEqual(provider.speeches, [])
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             state = conn.execute('SELECT * FROM npc_speech_states WHERE room_id=? AND npc_player_id=?',
                                  (room['room_id'], 'npc:quiet')).fetchone()
             self.assertEqual(state['silent_completed_turns'], 4)

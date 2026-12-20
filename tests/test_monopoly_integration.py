@@ -4,6 +4,7 @@ Run from vendor/duel: python -m unittest tests.test_monopoly_integration.
 The few position/ownership fixtures are written only into each test's temporary
 database; actions, identity checks, persistence and settlement use production paths.
 """
+from contextlib import closing
 import asyncio
 import base64
 import json
@@ -532,6 +533,7 @@ print(json.dumps({'board': room['board_state'], 'current': room['current_player_
         for phrase in ("抵押", "交易", "拍卖", "监狱", "破产"):
             self.assertIn(phrase, self.game.rules_text)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_mcp_invite_and_web_join_start_and_move_for_all_table_sizes(self):
         for count in (2, 4, 6):
             with self.subTest(count=count):
@@ -840,7 +842,7 @@ print(json.dumps({'board': room['board_state'], 'current': room['current_player_
                 with self.subTest(kind=creator.__name__, count=count):
                     room = creator(count)
                     wallets = self.wallet_snapshot(room)
-                    with database.connect() as conn:
+                    with closing(database.connect()) as conn, conn:
                         ledger_before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM chip_ledger").fetchone()[0]
                     for loser_index in range(count - 1):
                         state = deepcopy(room["board_state"])
@@ -858,7 +860,7 @@ print(json.dumps({'board': room['board_state'], 'current': room['current_player_
                     self.assertEqual(room["board_state"]["phase"], "finished")
                     # Existing platform achievements still reward completed games;
                     # Monopoly cash must not create any other wallet transaction.
-                    with database.connect() as conn:
+                    with closing(database.connect()) as conn, conn:
                         rewards = conn.execute("""SELECT w.subject_id, l.transaction_type, l.amount
                             FROM chip_ledger l JOIN chip_wallets w ON w.id=l.wallet_id
                             WHERE l.id > ?""", (ledger_before,)).fetchall()

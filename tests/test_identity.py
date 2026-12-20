@@ -40,7 +40,7 @@ class HumanIdentityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(payload["bound"])
         self.assertEqual(payload["rooms"], [])
         self.assertEqual(
-            payload["message"], "请从 toy.cedarstar.org 首页登录进入"
+            payload["message"], "请通过本地启动脚本进入游戏平台"
         )
 
     async def test_human_mutations_require_matching_gateway_identity(self):
@@ -391,125 +391,37 @@ class HumanIdentityApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_page_has_all_games_and_no_identity_or_room_join_inputs(self):
         response = await self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        html = response.text
-        for game_type in (
-            "tictactoe", "gomoku", "othello",
-            "connect4", "banqi", "checkers", "chess", "dots_boxes", "jungle", "junqi", "xiangqi",
-        ):
-            self.assertIn(f'value="{game_type}"', html)
-        game_select = html[
-            html.index('<select id="gameType"'):
-            html.index("</select>", html.index('<select id="gameType"'))
-        ]
-        self.assertNotIn('value="liars_dice"', game_select)
-        self.assertNotIn('id="playerId"', html)
-        self.assertNotIn('id="joinRoomId"', html)
-        self.assertNotIn('id="joinButton"', html)
-        self.assertIn('id="aiPlayer"', html)
-        self.assertIn('id="createButton"', html)
-        self.assertIn('type="button" disabled', html)
-        self.assertNotIn('class="bottom-nav"', html)
-        self.assertIn(
-            'class="home-link" href="https://toy.cedarstar.org/" '
-            'aria-label="返回 CedarToy 首页">←</a>',
-            html,
-        )
-        self.assertNotIn("← 返回首页", html)
-        self.assertIn("/static/game_ui_registry.js?v=0.9.1", html)
-        self.assertRegex(html, r'/static/app\.js\?v=[0-9.]+')
-        self.assertRegex(html, r'/static/styles\.css\?v=[0-9.]+')
-        self.assertLess(
-            html.index("/static/game_ui_registry.js?v=0.9.1"),
-            html.index("/static/app.js?v="),
-        )
-        self.assertLess(html.index("开新对局"), html.index('id="roomList"'))
-        self.assertIn("请从 toy.cedarstar.org 首页登录进入", html)
-        self.assertIn('id="aiAvatar"', html)
-        self.assertIn('id="humanAvatar"', html)
-        self.assertIn('aria-hidden="true">🤖</span>', html)
-        self.assertIn(
-            'id="humanAvatar" class="player-avatar human-avatar" '
-            'aria-hidden="true"></span>',
-            html,
-        )
-        self.assertIn('id="aiSpeech"', html)
-        self.assertIn('id="humanSpeech"', html)
-        self.assertIn('id="confirmMoveButton"', html)
-        self.assertIn(
-            'id="waitModeModal" class="wait-mode-modal-backdrop hidden"', html
-        )
-        self.assertIn('role="dialog" aria-modal="true"', html)
-        self.assertIn('id="waitModeModalTitle">挂等模式</h2>', html)
-        self.assertIn("回聊天窗口告诉它「开启挂等模式」", html)
-        self.assertIn("约 30 秒一次的短心跳持续等待", html)
-        self.assertIn("一次心跳结束不代表退出", html)
-        self.assertIn("轮到它时会自动继续", html)
-        self.assertNotIn("wait=true", html)
-        self.assertNotIn("MCP", html)
-        self.assertIn('id="closeWaitModalTodayButton"', html)
-        self.assertIn('id="closeWaitModalForeverButton"', html)
-        self.assertIn('aria-label="仅关闭本次提示"', html)
-        game_view = html[
-            html.index('<section id="gameView"'):
-            html.index('</main>')
-        ]
-        self.assertNotIn('id="waitModeModal"', game_view)
-        self.assertNotIn('class="wait-mode-hint', html)
-        self.assertNotIn("小机正在等你落子", html)
-        self.assertIn('id="historyDrawerPanel"', html)
-        self.assertIn('class="chat-compose game-compose"', html)
-        battle_stage_start = html.index('<section class="battle-stage')
-        battle_stage = html[
-            battle_stage_start:
-            html.index('<button id="historyDrawerTab"', battle_stage_start)
-        ]
-        self.assertIn('id="chatInput" maxlength="500"', battle_stage)
-        self.assertIn('placeholder="说点什么…"', battle_stage)
-        self.assertIn('id="sendMessageButton"', battle_stage)
-        self.assertNotIn('id="refreshButton"', battle_stage)
-        self.assertNotIn('id="resignButton"', battle_stage)
-        self.assertLess(
-            battle_stage.index('class="player-row human-row"'),
-            battle_stage.index('id="chatInput"'),
-        )
-        toolbar = html[
-            html.index('<header class="game-header pixel-card">'):
-            html.index('<section class="game-meta" aria-label="对局信息">')
-        ]
-        for button_id in ("refreshButton", "rulesButton", "resignButton"):
-            self.assertIn(f'id="{button_id}"', toolbar)
-        chat_start = battle_stage.index('<div class="chat-compose game-compose"')
-        # The compose includes a nested mention-options div.
-        chat = battle_stage[chat_start:battle_stage.index("</section>", chat_start)]
-        self.assertIn('id="chatInput"', chat)
-        self.assertIn('id="sendMessageButton"', chat)
-        self.assertNotIn("刷新局面", chat)
-        self.assertNotIn("认输", chat)
-        history_drawer = html[
-            html.index('<div id="historyDrawer"'):
-            html.index('<div id="resultModal"')
-        ]
-        self.assertIn('id="timeline"', history_drawer)
-        self.assertNotIn('id="chatInput"', history_drawer)
-        self.assertNotIn('id="sendMessageButton"', history_drawer)
-        self.assertIn('id="resultBanner"', html)
-        self.assertIn('id="resultModal"', html)
-        self.assertIn('id="togglePreserveButton"', html)
-        self.assertIn('id="roomRetentionStatus"', html)
-        self.assertIn('id="resultPreserveCheckbox" type="checkbox"', html)
-        self.assertIn('id="resultRetentionHint"', html)
-        self.assertNotIn('id="preserveResultButton"', html)
-        self.assertNotIn('id="skipPreserveButton"', html)
-        self.assertIn("对局结束", html)
-        self.assertIn("保留本局棋谱和聊天记录", html)
-        self.assertIn("自动删除时间加载中", html)
-        self.assertIn('id="rematchButton"', html)
-        self.assertIn('id="finishGameButton"', html)
-        self.assertNotIn('class="timeline-panel', html)
-        self.assertNotIn('id="moveFormat"', html)
-        self.assertNotIn("随落子发送", html)
-        self.assertNotIn("只留言", html)
         self.assertEqual(response.headers["cache-control"], "no-store")
+        if (main_module.FRONTEND_DIST / "index.html").is_file():
+            self.assertIn('id="root"', response.text)
+            self.assertIn('/web-assets/', response.text)
+        catalog = (await self.client.get("/api/games/catalog")).json()
+        self.assertCountEqual(
+            [game["game_type"] for game in catalog["games"]],
+            [*EXPECTED_GAME_TYPES, "draw_guess"],
+        )
+        root = Path(__file__).resolve().parents[1] / "frontend" / "src"
+        lobby = (root / "lobby.tsx").read_text(encoding="utf-8")
+        layout = (root / "game-layout.tsx").read_text(encoding="utf-8")
+        workspace = (root / "game-workspace.tsx").read_text(encoding="utf-8")
+        for obsolete in ('邀请联机', '加入联机房间', 'id="playerId"', 'id="joinRoomId"', 'id="joinButton"'):
+            self.assertNotIn(obsolete, lobby + layout)
+        for element_id in (
+            "aiPlayer", "createButton", "gameView", "aiAvatar", "humanAvatar", "aiSpeech",
+            "humanSpeech", "confirmMoveButton", "waitModeModal", "closeWaitModalTodayButton",
+            "closeWaitModalForeverButton", "historyDrawerPanel", "chatInput", "sendMessageButton",
+            "refreshButton", "rulesButton", "resignButton", "timeline", "resultBanner",
+            "resultModal", "rematchButton", "finishGameButton",
+        ):
+            self.assertIn(f'id="{element_id}"', layout)
+        self.assertIn('href="/"', layout)
+        self.assertIn('maxLength={500}', layout)
+        self.assertIn('role="dialog" aria-modal="true"', layout)
+        self.assertIn("约 30 秒一次的短心跳持续等待", layout)
+        self.assertIn("挂等模式", layout)
+        self.assertIn("保留本局棋谱和聊天记录", layout)
+        self.assertIn("/static/unified.css", workspace)
+        self.assertLess(workspace.index('/static/game_ui_registry.js'), workspace.index('/static/app.js'))
 
         script = await self.client.get("/static/app.js")
         self.assertEqual(script.headers["cache-control"], "no-store")

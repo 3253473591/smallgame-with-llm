@@ -1,4 +1,5 @@
 """Room-option persistence checks against disposable databases only."""
+from contextlib import closing
 import json
 import os
 import subprocess
@@ -130,7 +131,7 @@ class KaWuXingOptionsWiringTests(unittest.TestCase):
             self.assertFalse(chips.settle_duel_room(conn, room))
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM chip_ledger').fetchone()[0], count)
         framework.get_room(room['room_id'])
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM chip_ledger').fetchone()[0], count)
 
     def test_finished_hand_stays_finished_and_settles_kongs_once(self):
@@ -236,7 +237,7 @@ class KaWuXingOptionsWiringTests(unittest.TestCase):
                         self.assertEqual(view['board_state']['round_results'], state['round_results'])
                         self.assertEqual(view['board_state']['cumulative_scores'], state['cumulative_scores'])
                     self.assertEqual(game.score_units(state, state['game_result']), state['cumulative_scores'])
-                with database.connect() as conn:
+                with closing(database.connect()) as conn, conn:
                     self.assertEqual(conn.execute('SELECT board_state FROM rooms WHERE room_id=?', (room['room_id'],)).fetchone()[0], stored)
 
     def test_options_rejected_for_mcr_and_invalid_values_do_not_create_rooms(self):
@@ -251,7 +252,7 @@ class KaWuXingOptionsWiringTests(unittest.TestCase):
                 with self.assertRaises(framework.DuelError):
                     framework.create_room(game_type, 'human_first', 'human', 'p0',
                         ordered_participants=participants()[:4 if game_type == 'mahjong' else 3], game_options=options)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM rooms').fetchone()[0], 0)
 
 

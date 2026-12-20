@@ -377,7 +377,7 @@ class MultiplayerFrameworkTests(unittest.TestCase):
         self.assertIn('aria-multiselectable="true"', html)
         self.assertIn("selectedMachineIds", script)
         self.assertIn("closeMachineMultiPicker", script)
-        self.assertIn("ai_players: participantIds", script)
+        self.assertIn("payload.ai_players = participantIds", script)
         self.assertIn('id="roomParticipants"', html)
 
     def test_four_seats_are_stable_and_turns_cycle_by_player_id(self):

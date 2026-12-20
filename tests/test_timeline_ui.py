@@ -355,6 +355,8 @@ class Element {{
     this.attributes = {{}};
     this.scrollTop = 0;
     this.scrollHeight = 100;
+    this.clientHeight = 40;
+    this.dataset = {{}};
   }}
   replaceChildren(...children) {{ this.children = children; }}
   append(...children) {{ this.children.push(...children); }}
@@ -362,6 +364,7 @@ class Element {{
   setAttribute(name, value) {{ this.attributes[name] = value; }}
 }}
 const timelineList = new Element("ol");
+const room = {{room_id: "test-room"}};
 const document = {{createElement: (tag) => new Element(tag)}};
 const $ = (id) => {{
   assert.equal(id, "timeline");

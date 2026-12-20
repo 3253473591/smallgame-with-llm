@@ -2,13 +2,65 @@ schema_version: 1
 project: smallgame-with-llm
 title: 本地 AI 陪玩平台重构计划
 status: approved
-implementation_status: in_progress
+implementation_status: complete_through_P2
 execution:
-  start_condition: 当前 Codex 五小时限额窗口结束
+  start_condition: 已开始
   initial_phase: P0
   priority_order: [P0, P1, P2, P3]
+  active_scope: [P0, P1, P2]
+  deferred_scope: [P3]
   worktree_policy: 保留 reference 中两个项目的现有未提交改动，复制源码至主项目根目录的 app、third_party、draw_guess 等目录，所有改造在复制后的文件中进行
   progress_tracking: 每完成一个 goal 更新对应任务的 status，并附上验证结果及提交哈希
+
+regression_acceptance:
+  status: passed
+  accepted_scope: [P0, P1, P2]
+  deferred_scope: [P3]
+  fix_commits:
+    - goal: P0-04
+      commit: 646b564
+      result: 棋牌统一主题样式由 FastAPI 正常提供，浏览器不再返回 404
+    - goal: P1-01
+      commit: 69661eb
+      result: 共享 API 决策使用对局难度对应的推理强度，按模型能力映射，极限选择最高可用档位
+    - goal: P2-01
+      commit: bac13a2
+      result: 外部图像归一化、增量同步令牌、完整画作提交及接龙渲染均通过回归
+    - goal: P1-01
+      commit: 6a8fc51
+      result: 内置规则 NPC 仅在显式选中共享模型时初始化 API 决策通道
+    - goal: P0-04
+      commit: aff4ca7
+      result: 宝石商人桌面教程避免覆盖卡牌区，真实 Chrome 多尺寸测试通过
+  python:
+    discovered: 1752
+    initial_full_run_passed: 1722
+    initial_full_run_skipped: 30
+    supplemental_optional_passed: 11
+    final_passed: 1733
+    final_skipped: 19
+    failures: 0
+    errors: 0
+    skipped_reasons:
+      retired_public_multiplayer_and_takeover: 18
+      upstream_production_gateway_outside_project: 1
+    verification: 五个独立测试进程覆盖完整 unittest 发现集，补跑两项 Chrome 教程与九项 jsdom 兼容用例全部通过
+  node:
+    discovered: 190
+    passed: 187
+    skipped: 3
+    failures: 0
+    skipped_reason: 旧版 AgentKit 角色资源包未安装；当前 Live2D 角色资源测试已通过
+  frontend_build: passed
+  browser:
+    - 36 款游戏分类，无邀请联机和加入联机房间入口
+    - 人机陪玩默认休闲，AI 对弈默认专家且休闲与进阶置灰
+    - 极限井字棋由页面创建并自动完赛，复盘生成、逐步回放、刷新恢复通过
+    - 三套主题加载，游戏页面无 HTTP 404 与 JavaScript 运行异常
+    - 模拟 Paint 保存高复杂度 PNG，导入、撤销、重做、同步及约 5.97 MB 的完整绘画提交通过
+    - 宝石商人和大富翁·改真实 Chrome 多尺寸教程回归通过
+  test_ai_connections: 本地规则、Mock API 和 MCP 测试；未使用付费 API
+  windows_paint_native_embedding: 实验结果仍为不稳定，按 P2-02 准则采用外部编辑与同步
 
 repositories:
   primary: .
@@ -25,7 +77,7 @@ repositories:
 
 git_workflow:
   goal_unit: phases 中各任务的 id（例如 P0-01）
-  development_branch: feat/local-ai-game-platform
+  development_branch: main
   publish_remote: origin
   expected_publish_url: https://github.com/3253473591/smallgame-with-llm.git
   remote_setup:
@@ -42,11 +94,11 @@ git_workflow:
     - 避免将无关未提交改动、API 密钥、个人设置、录像、本地数据库和生成缓存混入提交
     - 提交哈希通过 Git 历史或后续进度记录关联到 goal
   publish_policy:
-    - 每完成一个 goal 并提交后，仅向 smallgame-with-llm 的独立功能分支推送，推送前再次确认目标仓库
+    - 每完成一个 goal 并提交后，向独立 smallgame-with-llm 仓库的当前 main 分支推送，推送前再次确认目标仓库
     - 禁止向两个原始上游仓库推送、直接修改上游默认分支或覆盖上游历史
     - 禁止强制推送或丢弃已有远程提交，遇到非快进冲突时先核对并整合
     - 需要同步原项目更新时，在对应 reference 仓库核对上游改动，再将适用的代码变更迁移到主项目
-  current_status: 根目录已初始化独立 Git 仓库，origin 指向指定仓库，开发分支以远程 main 初始提交为基线
+  current_status: 根目录独立 Git 仓库的 main 与用户远程同步，保留原 feat/local-ai-game-platform 分支历史
 
 target_stack:
   frontend: [React, TypeScript, Vite]
@@ -104,7 +156,7 @@ phases:
       - id: P0-01
         status: complete
         commit: b0aff55
-        publish_status: ready_for_push
+        publish_status: pushed
         title: 建立 React 前端基础设施和分类大厅
         scope: [Vite, TypeScript, 游戏注册目录, 分类导航, 游戏卡片, 角色席位, 公共对局组件]
         acceptance:
@@ -120,7 +172,7 @@ phases:
       - id: P0-02
         status: complete
         commit: 774b433
-        publish_status: ready_for_push
+        publish_status: pushed
         title: 删除联机功能
         depends_on: [P0-01]
         scope:
@@ -139,7 +191,7 @@ phases:
       - id: P0-03
         status: complete
         commit: 6a474f5
-        publish_status: ready_for_push
+        publish_status: pushed
         title: 统一 AI 接口与角色系统
         scope:
           - 迁移已有 API Key、Base URL、模型 ID、OpenRouter 统一 Key、思考强度与超时配置
@@ -160,7 +212,7 @@ phases:
       - id: P0-04
         status: complete
         commit: 9b3d3a3
-        publish_status: ready_for_push
+        publish_status: pushed
         title: 迁移 CedarDuet 全部现有游戏至 React
         depends_on: [P0-01, P0-02, P0-03]
         scope: 棋类、牌类、骰子类和桌游共 35 款，逐个迁移现有棋盘、牌桌、操作与状态展示
@@ -295,6 +347,8 @@ phases:
           - Windows 11 实机测试 tests.test_windows_paint 2/2 通过（实机拉起 Microsoft.Paint 11.2609 并打开临时 PNG、验证修改保存增量回传、非法路径/非 PNG 拒绝与清理）；draw_guess/tests/studio-protocol-v2.test.mjs 4/4 通过
       - id: P2-02
         status: complete
+        commit: 405de8f
+        publish_status: pushed
         title: Windows 画图原生窗口嵌入实验
         depends_on: [P2-01]
         scope: 验证本机 Paint 与原生桌面宿主的窗口嵌入、焦点、缩放、DPI 及生命周期
@@ -308,6 +362,7 @@ phases:
 
   P3:
     goal: 新增文字与社交推理游戏
+    execution_status: deferred
     tasks:
       - id: P3-01
         status: pending

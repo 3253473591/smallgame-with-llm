@@ -47,17 +47,21 @@ python scripts/local.py mcp-config --ai all
 ## AI 玩家与角色
 大厅的「AI 角色与设置」统一管理模型、API 接入、密钥与 Live2D 角色（密钥仅保存在本机服务端，不进入 Git 仓库）。对局决策遵循各游戏的合法行动和可见信息，不得把对手隐藏状态当作已知事实。
 
+NPC 可以依据公开信息正常推理和估计。不得以真实披露为目的直接报出自己的具体隐藏牌、骰子等私有状态。允许策略性的虚张声势，正常诈唬不受禁止。人设只影响合理行动之间的选择，不得为了维持性格故意走明显坏棋。具体对局强度遵从选定难度，共享 API 按模型支持的思考档位调整，极限使用最高可用档位。
+
 ## 回归测试
 ```powershell
-# 前端构建校验
-cd frontend && npm run build
+# 从项目根目录执行前端构建校验
+npm --prefix frontend run build
 
-# 后端与规则/难度/复盘/迁移测试
-python -m unittest tests.test_data_migration tests.test_difficulty_and_ai_vs_ai tests.test_review_and_replay tests.test_hidden_information_audit tests.test_local_gateway tests.test_local_mcp tests.test_shared_ai tests.test_draw_guess_routes
+# 后端、游戏规则、难度、复盘、迁移与 Windows 画图自动化回归
+python -m unittest discover -s tests -t . -v
 
 # 绘画游戏与 v2 协议/MCP 测试
-cd draw_guess && npm test
+npm --prefix draw_guess test
 ```
+
+P0 已移除远程联机邀请与相关接管入口。历史联机专项用例保留并标明跳过原因，本地网关回归负责验证这些入口被拒绝。可选的 Playwright 浏览器测试需要已安装 Chromium，也可以将 `SMALLGAME_BROWSER_EXECUTABLE` 指向本机 Chrome 路径。筹码兼容 DOM 测试需要 jsdom。
 
 ## 致谢
 本项目基于以下两个项目的开发成果进行整合与扩展，感谢原作者及贡献者：

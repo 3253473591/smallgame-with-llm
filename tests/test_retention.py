@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 import tempfile
 import unittest
@@ -59,7 +60,7 @@ class RetentionFrameworkTests(unittest.TestCase):
             )
 
     def room_exists(self, room_id: str) -> bool:
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             return conn.execute(
                 "SELECT 1 FROM rooms WHERE room_id = ?", (room_id,)
             ).fetchone() is not None
@@ -114,7 +115,7 @@ class RetentionFrameworkTests(unittest.TestCase):
 
         database.init_db()
 
-        with database.connect() as migrated:
+        with closing(database.connect()) as migrated, migrated:
             columns = {
                 row["name"] for row in migrated.execute("PRAGMA table_info(rooms)")
             }
@@ -144,7 +145,7 @@ class RetentionFrameworkTests(unittest.TestCase):
 
         database.init_db()
 
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             stored_terminal_at = conn.execute(
                 "SELECT terminal_at FROM rooms WHERE room_id = ?",
                 (room["room_id"],),
@@ -423,7 +424,7 @@ class RetentionApiTests(unittest.IsolatedAsyncioTestCase):
         terminal = self.new_room("delete")
         active = self.new_room("live", terminal=False)
         terminal_id = terminal["room_id"]
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute("PRAGMA foreign_keys").fetchone()[0], 1)
             before = {
                 table: conn.execute(
@@ -457,7 +458,7 @@ class RetentionApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(deleted.status_code, 200, deleted.text)
         self.assertEqual(deleted.json()["room_id"], terminal_id)
 
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(
                 conn.execute(
                     "SELECT COUNT(*) FROM rooms WHERE room_id = ?", (terminal_id,)

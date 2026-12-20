@@ -187,6 +187,7 @@ class StakeLobbyUiTests(unittest.TestCase):
     @unittest.skipUnless(NODE, "node is required for multiplayer picker tests")
     def test_two_consecutive_option_clicks_keep_picker_open_and_update_state(self):
         functions = "\n".join((
+            function_source("availableOpponents"),
             function_source("machinePickerSummary"),
             function_source("closeMachineMultiPicker"),
             function_source("toggleMachineSelection"),
@@ -263,6 +264,7 @@ const elements = {{
   aiMultiMenu: menu,
 }};
 const $ = (id) => elements[id];
+const selectedMatchMode = () => "human_ai";
 const identity = {{machines: [
   {{id: "ai-1", name: "甲"}},
   {{id: "ai-2", name: "乙"}},
@@ -351,6 +353,7 @@ assert.ok(menu.classList.contains("hidden"));
     @unittest.skipUnless(NODE, "node is required for multiplayer picker tests")
     def test_multiplayer_selection_order_follows_identity_catalog(self):
         functions = "\n".join((
+            function_source("availableOpponents"),
             function_source("selectedParticipantIds"),
             function_source("machinePickerSummary"),
         ))
@@ -367,6 +370,7 @@ const identity = {{machines: [
   {{id: "ai-3", name: "丙"}},
 ]}};
 const $ = (id) => elements[id];
+const selectedMatchMode = () => "human_ai";
 {functions}
 assert.deepEqual(selectedParticipantIds(), ["ai-1", "ai-2"]);
 assert.equal(
@@ -652,6 +656,9 @@ const selectedMachineWallets = new Map([
 ]);
 const selectedTargetPlayerCount = () => 4;
 const selectedFillWithNpcs = () => true;
+const selectedMatchMode = () => "human_ai";
+const selectedDifficulty = () => "casual";
+const difficultyMatrix = () => ({{levels: [{{id: "casual", label: "休闲"}}]}});
 {functions}
 renderSeatPreview([
   {{id: "ai-1", name: "甲"}},
@@ -673,7 +680,7 @@ assert.equal(
   byClass(preview.children[2], "seat-preview-balance").textContent,
   "🪙1,234,567,890,123",
 );
-assert.equal(byClass(preview.children[3], "seat-preview-name").textContent, "待随机");
+assert.equal(byClass(preview.children[3], "seat-preview-name").textContent, "内置 AI（休闲）");
 assert.equal(byClass(preview.children[3], "seat-preview-kind").textContent, "NPC");
 assert.equal(byClass(preview.children[3], "seat-preview-balance"), undefined);
 """

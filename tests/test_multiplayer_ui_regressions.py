@@ -20,7 +20,7 @@ def css_rule(source: str, selector: str) -> str:
 class MultiplayerUiRegressionTests(unittest.TestCase):
     def test_game_styles_preserve_shared_chat_scrolling_and_autocomplete(self):
         for path in GAMES.glob("*.css"):
-            for selectors, declarations in re.findall(r"([^{}]+)\{([^{}]*)\}", path.read_text()):
+            for selectors, declarations in re.findall(r"([^{}]+)\{([^{}]*)\}", path.read_text(encoding="utf-8")):
                 if not re.search(r"\.(?:game-chat-area|chat-compose|recent-chat-\w+|mention-options)\b", selectors):
                     continue
                 # Aeroplane may constrain layout width, but must not replace
@@ -162,7 +162,9 @@ class MultiplayerUiRegressionTests(unittest.TestCase):
             css_rule(desktop, ".battle-stage .yahtzee-scorecard-scroll"),
         )
 
-        mobile = STYLES[STYLES.index("@media (max-width: 599px)") :]
+        mobile_start = STYLES.index("@media (max-width: 599px)")
+        mobile_end = STYLES.index("\n@media", mobile_start + 1)
+        mobile = STYLES[mobile_start:mobile_end]
         self.assertNotIn("--desktop-board-max", mobile)
         self.assertNotIn("--desktop-table-max", mobile)
         self.assertNotIn("data-game-category", mobile)

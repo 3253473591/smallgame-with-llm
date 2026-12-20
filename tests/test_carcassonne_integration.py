@@ -1,4 +1,5 @@
 """Real Duel transaction/API tests; all databases live in TemporaryDirectory."""
+from contextlib import closing
 import asyncio
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -112,6 +113,7 @@ class CarcassonneIntegration(unittest.IsolatedAsyncioTestCase):
             full=await self.mcp(action='state',room_id=room['room_id'],player_id='p1',full_state=True)
             self.assertNotIn('"deck":',json.dumps(full));self.assertEqual(len(full['snapshot']['board_state']['board']),3)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_mcp_invite_web_join_identity_and_moves(self):
         for n in range(2,6):
             created=await self.mcp(action='invite',player_id=f'host{n}',game_type='carcassonne',target_player_count=n)
@@ -186,7 +188,7 @@ class CarcassonneIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(room['board_state']['board'])+len(room['board_state']['discarded']),72)
         self.assertEqual(sum(room['result']['settlement_deltas'].values()),0)
         npc_ids=[p['player_id'] for p in room['participants'] if p['participant_kind']=='system_npc']
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertFalse(any(conn.execute('SELECT 1 FROM chip_wallets WHERE subject_id=?',(pid,)).fetchone() for pid in npc_ids))
 
     async def test_web_npc_fill_to_five(self):
@@ -225,9 +227,9 @@ class CarcassonneIntegration(unittest.IsolatedAsyncioTestCase):
             room=self.play(room,move(0,-1,2,None if tie else 'c0'))
             d=room['result']['settlement_deltas'];self.assertEqual(sum(d.values()),0)
             self.assertEqual(d['p0'],0 if tie else (n-1)*10)
-            with database.connect() as conn:
+            with closing(database.connect()) as conn, conn:
                 ledger=[tuple(r) for r in conn.execute('SELECT id,amount,transaction_type FROM chip_ledger').fetchall()]
             framework.get_room(room['room_id']);framework.get_room(room['room_id'])
-            with database.connect() as conn:self.assertEqual([tuple(r) for r in conn.execute('SELECT id,amount,transaction_type FROM chip_ledger').fetchall()],ledger)
+            with closing(database.connect()) as conn, conn:self.assertEqual([tuple(r) for r in conn.execute('SELECT id,amount,transaction_type FROM chip_ledger').fetchall()],ledger)
 
 if __name__=='__main__':unittest.main()

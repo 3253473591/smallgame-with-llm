@@ -431,7 +431,7 @@ class NpcRoomContractTests(unittest.TestCase):
 class NpcFrontendContractTests(unittest.TestCase):
     def test_multiplayer_controls_roster_and_private_container_are_conditional(self):
         root = Path(__file__).resolve().parents[1] / "app" / "static"
-        html = (root / "index.html").read_text(encoding="utf-8")
+        html = (root.parent.parent / "frontend" / "src" / "game-layout.tsx").read_text(encoding="utf-8")
         script = (root / "app.js").read_text(encoding="utf-8")
         styles = (root / "styles.css").read_text(encoding="utf-8")
         for element_id in (
@@ -449,7 +449,8 @@ class NpcFrontendContractTests(unittest.TestCase):
         self.assertIn("requirement.npcAvailable", script)
         self.assertIn("allowedPlayerCounts.forEach((count)", script)
         self.assertIn("fill_with_npcs: selectedFillWithNpcs()", script)
-        self.assertIn('selectedMachineCount >= 1', script)
+        self.assertIn('totalSelectedOpponents >= 1', script)
+        self.assertIn('directNpc || explicitNpcIds.length > 0', script)
         self.assertIn(
             "renderParticipantAvatar(avatarWrap, participant, targetRoom)", script
         )

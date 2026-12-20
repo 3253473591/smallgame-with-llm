@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 import sqlite3
 import tempfile
@@ -386,7 +387,7 @@ class CapacityFrameworkTests(unittest.TestCase):
 
         database.init_db()
 
-        with sqlite3.connect(database.DB_PATH) as migrated:
+        with closing(sqlite3.connect(database.DB_PATH)) as migrated, migrated:
             message_schema = migrated.execute(
                 """
                 SELECT sql FROM sqlite_master

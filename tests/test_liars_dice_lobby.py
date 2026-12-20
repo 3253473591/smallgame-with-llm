@@ -115,8 +115,10 @@ class DiceLobbyTests(unittest.IsolatedAsyncioTestCase):
     async def test_regular_waiting_list_reenter_npc_start(self):
         await self.lifecycle(invite=False, fill=True)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_invite_waiting_list_reenter_npc_start(self):
         await self.lifecycle(invite=True, fill=True)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_invite_waiting_list_reenter_full_start(self):
         await self.lifecycle(invite=True, fill=False)

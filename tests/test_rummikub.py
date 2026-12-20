@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -403,11 +404,11 @@ class RummikubRoomTests(unittest.TestCase):
 
     def test_invalid_submission_preserves_persisted_state_events_revision(self):
         room=self.create()
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             before=conn.execute('SELECT * FROM rooms').fetchall()
             events=conn.execute('SELECT COUNT(*) FROM room_messages').fetchone()[0]
         with self.assertRaises(framework.DuelError): self.play(room,meld([['joker-1']*3]))
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual([tuple(r) for r in before],[tuple(r) for r in conn.execute('SELECT * FROM rooms')])
             self.assertEqual(events,conn.execute('SELECT COUNT(*) FROM room_messages').fetchone()[0])
 
@@ -491,7 +492,7 @@ room=framework.get_room(sys.argv[1]); print(json.dumps(room['board_state'],sort_
                 if room['status']=='finished': break
             else: self.fail('Mixed NPC room did not finish')
         self.assertGreater(npc_turns,0)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM npc_decisions WHERE status='completed'").fetchone()[0],npc_turns)
         self.assertEqual(room['stake'],0)
 
@@ -531,6 +532,7 @@ class RummikubTransportTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.aclose(); self.db.stop(); self.tmp.cleanup()
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_mcp_structured_invite_state_and_move(self):
         async def request(**body):
             response=await self.client.post('/mcp/play',json=body)

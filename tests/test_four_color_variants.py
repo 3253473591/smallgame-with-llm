@@ -436,6 +436,7 @@ class VariantRooms(unittest.TestCase):
                 },
             )
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     def test_http_mcp_invites_authority_mode_lock_and_persistent_cursor(self):
         import os
         import subprocess

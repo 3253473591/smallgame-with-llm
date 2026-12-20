@@ -184,7 +184,7 @@ class ChipApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/chips")
 
         self.assertEqual(response.status_code, 403)
-        self.assertIn("首页登录", response.json()["message"])
+        self.assertIn("本地启动脚本", response.json()["message"])
 
     async def test_unbound_ai_wallet_cannot_be_read(self):
         response = await self.client.get(

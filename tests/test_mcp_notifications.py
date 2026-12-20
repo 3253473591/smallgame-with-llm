@@ -158,7 +158,7 @@ class McpNotificationDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 self.seed(key=f'wait-{downgraded}')
                 with patch.object(main, 'MCP_WAIT_SECONDS', 0.01), \
                      patch.object(main.revision_events, 'try_acquire_wait_slot', return_value=not downgraded), \
-                     patch.object(local_mcp, 'LOCAL_AI_ID', 'ai-1'), \
+                     patch.object(local_mcp, 'resolve_local_ai_id', return_value='ai-1'), \
                      patch.object(local_mcp, 'LOCAL_HUMAN_ID', 'ai-1-human-1'):
                     code, reply = await asyncio.wait_for(local_mcp.forward_play(
                         dict(action='state', room_id=room['room_id'], wait=True),

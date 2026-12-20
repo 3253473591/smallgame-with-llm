@@ -20,7 +20,7 @@ from tests.test_four_color_tenhu import players
 class FourColorPresentation(unittest.TestCase):
     def test_all_printed_names_match_web_and_mcp_without_changing_ids(self):
         expected = dict(R='帥仕相俥傌炮兵', Y='帥仕相俥傌炮兵', G='將士象車馬包卒', W='將士象車馬包卒')
-        script = (Path(__file__).resolve().parents[1] / 'app/static/games/four_color_tenhu.js').read_text()
+        script = (Path(__file__).resolve().parents[1] / 'app/static/games/four_color_tenhu.js').read_text(encoding='utf-8')
         web_names = dict(re.findall(r'([RYGW]): "([帥仕相俥傌炮兵將士象車馬包卒]{7})"', script))
         self.assertEqual(web_names, expected)
         self.assertEqual(len(set(DECK)), 112)

@@ -255,14 +255,13 @@ class PartyStakeTests(support.MultiplayerGameTestCase):
         script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const source=fs.readFileSync('app/static/app.js','utf8');
-const names=['resolvedStakeMetadata','renderSelectedStakeHint','updateInviteStakeAvailability','resign'];
+const names=['resolvedStakeMetadata','renderSelectedStakeHint','resign'];
 const nodes={};const $=id=>nodes[id]||(nodes[id]={value:'7',dataset:{},disabled:false,replaceChildren(){},append(){},appendChild(){}});
 let mode='party',prompt='';
 const context={$,identity:{games:[{game_type:'liars_dice',supports_stakes:true,supports_multiplayer_stakes:true}]},selectedGameType:()=> 'liars_dice',selectedGameOptions:()=>({mode}),document:{createElement:()=>({}),createTextNode:s=>s},room:{game_type:'liars_dice',board_state:{mode:'party'},stake:7},window:{confirm:s=>{prompt=s;return false;}}};
 vm.createContext(context);
 for(const name of names){const start=source.indexOf(`function ${name}(`);const end=source.indexOf('\n}',start)+2;vm.runInContext((name==='resign'?'async ':'')+source.slice(start,end),context);}
-$('inviteCount').value='6';
-for(mode of ['party','classic','party']){context.renderSelectedStakeHint();context.updateInviteStakeAvailability();for(const id of ['stake','inviteStake']){assert.equal($(id).value,'7');assert.equal($(id).disabled,false);}}
+for(mode of ['party','classic','party']){context.renderSelectedStakeHint();assert.equal($('stake').value,'7');assert.equal($('stake').disabled,false);}
 context.resign();assert.ok(prompt.includes('将按当前分数结算平台筹码'));
 '''
         result = subprocess.run(['node', '-e', script], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
@@ -283,6 +282,9 @@ class PartyStakeTransportTests(unittest.IsolatedAsyncioTestCase):
             response = await self.client.post('/api/invites' if invite else '/api/rooms', headers=self.headers(), json={
                 'player_id': 'human-1', 'game_type': 'liars_dice', 'ai_players': ['ai-1'], 'stake': 5,
                 'target_player_count': 4, 'game_options': OPTIONS})
+            if invite:
+                self.assertEqual(response.status_code, 404, response.text)
+                continue
             self.assertEqual(response.status_code, 200, response.text)
             room = response.json()['room']
             rid = room['room_id']

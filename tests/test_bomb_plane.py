@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -218,7 +219,7 @@ class BombPlaneRooms(unittest.TestCase):
         return framework.play_move(r['room_id'],actor['role'],actor['player_id'],move,expected_revision=r['revision'])
 
     def db_snapshot(self):
-        with database.connect() as conn:return '\n'.join(conn.iterdump())
+        with closing(database.connect()) as conn, conn:return '\n'.join(conn.iterdump())
 
     def test_catalog_waiting_and_each_seat_identity(self):
         item=next(x for x in game_catalog() if x['game_type']=='bomb_plane')
@@ -296,7 +297,7 @@ class BombPlaneRooms(unittest.TestCase):
                 if r['status']=='finished':break
             else:self.fail('Controller did not finish')
         self.assertGreater(turns,0)
-        with database.connect() as conn:self.assertEqual(conn.execute("SELECT COUNT(*) FROM npc_decisions WHERE status='completed'").fetchone()[0],turns)
+        with closing(database.connect()) as conn, conn:self.assertEqual(conn.execute("SELECT COUNT(*) FROM npc_decisions WHERE status='completed'").fetchone()[0],turns)
         for p in r['participants']:
             self.assertEqual(framework.project_room_for_viewer(r,p['player_id'])['board_state']['revealed_planes'],r['board_state']['planes'])
 
@@ -414,6 +415,7 @@ class BombPlaneTransport(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(latest['board_state']['phase'],'play')
             self.assertEqual(latest['current_player_id'],cursor)
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_mcp_invite_guide_and_actions(self):
         async def call(**body):
             r=await self.client.post('/mcp/play',json=body);self.assertEqual(r.status_code,200,r.text);return r.json()

@@ -1,4 +1,5 @@
 """Joint privacy and multiplayer resync audit on disposable rooms."""
+from contextlib import closing
 import unittest
 from unittest.mock import patch
 from app import database, framework, invites
@@ -94,12 +95,12 @@ class MergeFullStateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn('events',await self.call(room,'p0',action='state',full_state=True))
                 # New actions after the snapshot: compare ordinary delivery with
                 # canonical public event projection in the original order.
-                with database.connect() as conn:
+                with closing(database.connect()) as conn, conn:
                     boundary=conn.execute('SELECT MAX(id) FROM room_messages WHERE room_id=?',(room['room_id'],)).fetchone()[0]
                 for _ in range(8):
                     pid=room['current_player_id'];move=choose(framework.project_mcp_snapshot_for_viewer(room,pid))
                     room=framework.play_move(room['room_id'],'ai',pid,move,expected_revision=room['revision'])
-                with database.connect() as conn:
+                with closing(database.connect()) as conn, conn:
                     rows=conn.execute("SELECT * FROM room_messages WHERE room_id=? AND id>? AND sender_player_id!='p0' AND event_type='move' ORDER BY id",(room['room_id'],boundary)).fetchall()
                 expected=[]
                 for row in rows:

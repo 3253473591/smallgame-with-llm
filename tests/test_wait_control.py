@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 import importlib.util
 import json
@@ -55,7 +56,7 @@ class WaitControlTests(unittest.IsolatedAsyncioTestCase):
         main.revision_events.notify(self.room)
 
     def snapshot(self):
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             return list(conn.iterdump())
 
     def assert_cancelled(self, payload):

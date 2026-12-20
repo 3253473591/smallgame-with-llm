@@ -1,3 +1,4 @@
+from contextlib import closing
 import asyncio
 import base64
 import json
@@ -167,7 +168,7 @@ class AchievementServiceTests(unittest.TestCase):
             self.assertEqual(achievements.backfill_authoritative_matches(conn), 1)
             self.assertEqual(achievements.backfill_authoritative_matches(conn), 0)
         database.init_db()
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(
                 conn.execute(
                     "SELECT COUNT(*) FROM achievement_matches WHERE room_id = ?",
@@ -230,7 +231,7 @@ class AchievementServiceTests(unittest.TestCase):
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(evaluate, range(2)))
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             duplicates = conn.execute(
                 """
                 SELECT achievement_id, COUNT(*) AS count
@@ -592,7 +593,7 @@ class AchievementServiceTests(unittest.TestCase):
         payload = achievements.get_achievements("human", "npc-human")
         npc_section = next(section for section in payload["sections"] if section["id"] == "npc")
         self.assertIn("defeat_npc_xu_zhi_heng", {item["id"] for item in npc_section["items"]})
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertIsNone(
                 conn.execute("SELECT 1 FROM chip_wallets WHERE subject_id = 'npc:not-the-name'").fetchone()
             )
@@ -642,7 +643,7 @@ class AchievementServiceTests(unittest.TestCase):
             "tictactoe", "human_first", "human", "left-human", "left-ai"
         )
         framework.leave_room(left["room_id"], "human", "left-human")
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             rows = conn.execute(
                 "SELECT room_id, normal_outcome FROM achievement_matches WHERE room_id IN (?, ?)",
                 (stale["room_id"], left["room_id"]),
@@ -657,7 +658,7 @@ class AchievementServiceTests(unittest.TestCase):
         framework.delete_terminal_room(room["room_id"], "delete-human")
         after = achievements.get_achievements("human", "delete-human")
         self.assertEqual(after, before)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertIsNotNone(
                 conn.execute("SELECT 1 FROM achievement_matches WHERE room_id = ?", (room["room_id"],)).fetchone()
             )
@@ -798,7 +799,7 @@ class AchievementApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertNotIn("unlocks", response.json())
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             machine_unlock = conn.execute(
                 """
                 SELECT 1 FROM achievement_unlocks

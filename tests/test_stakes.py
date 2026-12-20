@@ -603,6 +603,9 @@ class StakeHttpTests(unittest.IsolatedAsyncioTestCase):
         ]:
             with self.subTest(path=path, body=body):
                 response = await self.client.post(path, headers=self.headers(), json={**body, "stake": 10**12})
+                if path == "/api/invites" or body.get("action") == "invite":
+                    self.assertEqual(response.status_code, 404 if path == "/api/invites" else 422)
+                    continue
                 self.assertEqual(response.status_code, 409, response.text)
                 self.assertIn("可用筹码不足", response.json()["message"])
         with database.write_transaction() as conn:
@@ -649,6 +652,7 @@ class StakeHttpTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(accepted.status_code, 200, accepted.text)
                     self.assertEqual(framework.get_room(room_id)["status"], "playing")
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_http_invite_rooms_allow_poor_guests_to_join_and_start(self):
         for role in ("human", "ai"):
             guest_role = "ai" if role == "human" else "human"
@@ -726,25 +730,18 @@ class StakeHttpTests(unittest.IsolatedAsyncioTestCase):
                     if role == "ai":
                         body["action"] = "invite" if private_invite else "new"
                     rejected = await self.client.post(path, headers=self.headers(), json={**body, "stake": 1001})
+                    if private_invite:
+                        disabled = 404 if role == "human" else 422
+                        self.assertEqual(rejected.status_code, disabled, rejected.text)
+                        created = await self.client.post(path, headers=self.headers(), json={**body, "stake": 10})
+                        self.assertEqual(created.status_code, disabled, created.text)
+                        continue
                     self.assertEqual(rejected.status_code, 409, rejected.text)
                     created = await self.client.post(path, headers=self.headers(), json={**body, "stake": 10})
                     self.assertEqual(created.status_code, 200, created.text)
                     payload = created.json()
                     room_id = payload["room"]["room_id"] if "room" in payload else payload["room_id"]
-                    if private_invite:
-                        join_body = {"invite_code": payload["room"]["invite_code"]}
-                        if role == "human":
-                            join_body.update(action="join", player_id="ai-web")
-                        joined = await self.client.post("/mcp/play" if role == "human" else "/api/invites/join",
-                                                        headers=self.headers(), json=join_body)
-                        self.assertEqual(joined.status_code, 200, joined.text)
-                        started = await self.client.post(
-                            f"/api/rooms/{room_id}/start" if role == "human" else "/mcp/play",
-                            headers=self.headers(), json={} if role == "human" else {
-                                "action": "start", "player_id": "ai-web", "room_id": room_id,
-                            })
-                    else:
-                        started = await self.accept_room(room_id, role)
+                    started = await self.accept_room(room_id, role)
                     self.assertEqual(started.status_code, 200, started.text)
                     self.assertEqual(framework.get_room(room_id)["status"], "playing")
 

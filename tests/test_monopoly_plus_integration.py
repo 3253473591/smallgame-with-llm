@@ -90,7 +90,7 @@ class MonopolyPlusIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(credit, boot['room']['rules_text'])
         full = await self.mcp(action='state', player_id='ai-plus-1', room_id=room['room_id'], full_state=True)
         self.assertEqual(full['snapshot']['rules_text'].rstrip().splitlines()[-1], credit)
-        guide = (Path(__file__).resolve().parents[1] / 'docs/MCP_GUIDE.md').read_text()
+        guide = (Path(__file__).resolve().parents[1] / 'docs/MCP_GUIDE.md').read_text(encoding='utf-8')
         self.assertIn(credit, guide.split('## 大富翁·改 `monopoly_plus`', 1)[1])
 
     def test_cross_process_restore_preserves_state_and_budget_then_valid_move_resets(self):
@@ -111,7 +111,7 @@ framework.play_move(room['room_id'], 'ai', 'ai-plus-1',
     expected_revision=room['revision'])
 '''
         restored = subprocess.run([sys.executable, '-c', script, str(database.DB_PATH), room['room_id']],
-                                  capture_output=True, text=True, check=True, timeout=30)
+                                  capture_output=True, encoding='utf-8', check=True, timeout=30)
         before = json.loads(restored.stdout)
         self.assertEqual(before['board_state'], room['board_state'])
         self.assertEqual((before['npc_unattended_turns'], before['npc_turn_actions']), (4, 17))

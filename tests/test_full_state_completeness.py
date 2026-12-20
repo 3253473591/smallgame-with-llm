@@ -3,6 +3,7 @@
 Engine constants are used only as assertion oracles. Recovery inputs are the
 returned snapshot and, for legal placements, the existing repeatable query.
 """
+from contextlib import closing
 from copy import deepcopy
 import json
 import unittest
@@ -29,7 +30,7 @@ class FullStateCompleteness(unittest.IsolatedAsyncioTestCase):
 
     async def recover(self, room, pid=None):
         pid = pid or room.get('current_player_id') or 'p0'
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             context = conn.execute('SELECT context FROM mcp_minimal_contexts WHERE room_id=? AND player_id=?',
                                    (room['room_id'], pid)).fetchone()[0]
             self.assertEqual(json.loads(context)['v'], 2)

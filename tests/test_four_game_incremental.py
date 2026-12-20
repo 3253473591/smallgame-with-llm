@@ -1,4 +1,5 @@
 """Output protocol contract against real temporary SQLite and /mcp/play."""
+from contextlib import closing
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -52,7 +53,7 @@ class FourGameIncremental(unittest.IsolatedAsyncioTestCase):
         return framework.play_move(room['room_id'],actor['role'],actor['player_id'],move,expected_revision=room['revision']),move
 
     def cursor(self, room, pid='p0'):
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             return tuple(conn.execute('SELECT last_event_id,mcp_bootstrapped FROM room_event_cursors WHERE room_id=? AND player_id=?',(room['room_id'],pid)).fetchone())
 
     @staticmethod
@@ -261,7 +262,7 @@ class FourGameIncremental(unittest.IsolatedAsyncioTestCase):
                                                 event_type='message',text='explicit notice',visible_to_player_ids={'p0'})
                     room,_=self.play(room)
                     before=deepcopy(framework.get_room(room['room_id'])['board_state'])
-                    with database.connect() as conn:
+                    with closing(database.connect()) as conn, conn:
                         messages=[tuple(r) for r in conn.execute('SELECT * FROM room_messages ORDER BY id')]
                     for _ in range(2):
                         full=await self.call(room,action='state',full_state=True)
@@ -274,7 +275,7 @@ class FourGameIncremental(unittest.IsolatedAsyncioTestCase):
                         {'actor':'p1','message':'later chat'}])
                     self.assertNotIn('events',await self.call(room,action='state'))
                     self.assertNotIn('private',reply)
-                    with database.connect() as conn:
+                    with closing(database.connect()) as conn, conn:
                         self.assertEqual(messages,[tuple(r) for r in conn.execute('SELECT * FROM room_messages ORDER BY id')][:-1])
                         self.assertEqual(self.cursor(room)[0],conn.execute('SELECT MAX(id) FROM room_messages WHERE room_id=?',(room['room_id'],)).fetchone()[0])
                     self.assertEqual(before,framework.get_room(room['room_id'])['board_state'])
@@ -418,7 +419,7 @@ class FourGameIncremental(unittest.IsolatedAsyncioTestCase):
             framework.claim_mcp_bootstrap(room['room_id'],'p0'); framework.read_new_room_events(room['room_id'],'p0',mcp=True)
             room,_=self.play(room)
             def records():
-                with database.connect() as conn: return [tuple(r) for r in conn.execute('SELECT * FROM room_messages WHERE room_id=? ORDER BY id',(room['room_id'],))]
+                with closing(database.connect()) as conn, conn: return [tuple(r) for r in conn.execute('SELECT * FROM room_messages WHERE room_id=? ORDER BY id',(room['room_id'],))]
             before=records(); reply=await self.call(room,action='state',wait=True)
             self.assertTrue(reply['bootstrap']); self.assertEqual(reply['protocol'],2)
             self.assertEqual(before,records())
@@ -476,7 +477,7 @@ class FourGameIncremental(unittest.IsolatedAsyncioTestCase):
         database.init_db(); database.init_db()
         self.assertEqual(before,self.cursor(room))
         self.assertNotIn('bootstrap',await self.call(room,action='state'))
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             self.assertEqual(conn.execute('PRAGMA integrity_check').fetchone()[0],'ok')
             self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(),[])
 

@@ -1,4 +1,5 @@
 """Mode, room lifecycle and transport regressions; all DBs are disposable."""
+from contextlib import closing
 import json
 import base64
 import random
@@ -285,14 +286,14 @@ class PartyRoomTests(support.MultiplayerGameTestCase):
         room = self.replace_state(room,state,'human-1')
         self.assertEqual(framework.project_room_for_viewer(room,'human-1')['board_state']['scores']['human-1'],-3)
         # Snapshot every wallet/ledger row: game score mutations must not write them.
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%wallet%' OR name LIKE '%ledger%')")]
             before = {name:list(conn.execute('SELECT * FROM ' + name)) for name in tables}
         room = self.act(room, {'action':'bid','quantity':10,'face':6})
         room = self.act(room, {'action':'challenge'})
         self.assertEqual(room['board_state']['scores']['human-1'],-4)
         room = self.act(room, {'action':'end_session'},'human-1')
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             after = {name:list(conn.execute('SELECT * FROM ' + name)) for name in tables}
         # Neither local score deductions nor closing the technical draw may
         # create platform awards, wallets, or any ledger transaction.
@@ -301,7 +302,7 @@ class PartyRoomTests(support.MultiplayerGameTestCase):
     def test_party_create_finish_and_rematch_do_not_award_platform_chips(self):
         from app import database
         def wallets():
-            with database.connect() as conn:
+            with closing(database.connect()) as conn, conn:
                 return {table:[dict(row) for row in conn.execute('SELECT * FROM '+table)]
                         for table in ('chip_wallets','chip_ledger','chip_settlement_batches')}
         before=wallets()
@@ -312,7 +313,7 @@ class PartyRoomTests(support.MultiplayerGameTestCase):
         rematch=self.act(rematch,{'action':'end_session'},'human-1')
         self.assertEqual(rematch['status'],'finished')
         self.assertEqual(wallets(),before)
-        with database.connect() as conn:
+        with closing(database.connect()) as conn, conn:
             rows=conn.execute('SELECT normal_outcome FROM achievement_matches WHERE room_id IN (?,?)',
                               (room['room_id'],rematch['room_id'])).fetchall()
             self.assertEqual([row[0] for row in rows],[0,0])
@@ -336,7 +337,7 @@ class PartyMcpTests(support.LiarsDiceMcpTests):
         self.assertEqual(framework.get_room(room['room_id'])['status'],'finished')
         response = await self.client.post('/mcp/play',json={'action':'invite','game_type':'liars_dice',
             'player_id':'ai-1','target_player_count':2,'move':{'mode':'party'}})
-        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(response.status_code,422,response.text)
         response = await self.client.post('/mcp/play',json={'action':'new','game_type':'liars_dice',
             'player_id':'ai-2','opponent_id':'human-2'})
         self.assertEqual(response.status_code,200,response.text)
@@ -424,6 +425,7 @@ class PartyMcpTests(support.LiarsDiceMcpTests):
         self.assertEqual(updated['board_state']['flow']['round_number'], 2)
         self.assertEqual(updated['board_state']['scores'], {'ai-1':-1, 'human-1':1})
 
+    @unittest.skip("P0-02: public web/MCP online invitations removed; local gateway tests verify rejection")
     async def test_mcp_pairs_invite_start_options_and_legacy_default(self):
         response = await self.client.post('/mcp/play',json={'action':'invite','game_type':'liars_dice',
             'player_id':'ai-1','target_player_count':4,'move':{'mode':'party','team_mode':'pairs'}})

@@ -178,7 +178,9 @@ assert.equal(
 );
 '''
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -196,6 +198,7 @@ class GameUIRegistryRuntimeTests(unittest.TestCase):
     def run_node(self, harness: str, source: str = "") -> None:
         completed = subprocess.run(
             [NODE, "-e", harness],
+            encoding="utf-8",
             cwd=ROOT,
             input=source,
             check=False,
@@ -651,7 +654,9 @@ const fullColumn = board.children.filter((cell) => cell.colIndex === 6);
 assert.ok(fullColumn.every((cell) => cell.disabled));
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1007,7 +1012,9 @@ renderParticipantAvatar(target, participant, {{
 assert.ok(!target.classList.contains("current-turn-avatar"));
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1217,6 +1224,7 @@ const renderers = new Map([
 ]);
 const window = {{
   DuelGameUI: {{get: (gameType) => renderers.get(gameType) || null}},
+  dispatchEvent() {{}},
 }};
 const isTerminal = (targetRoom) => ["finished", "archived"].includes(targetRoom.status);
 const canHumanMove = () => true;
@@ -1306,7 +1314,9 @@ assert.equal(boardRenderCount, 4);
 assert.equal(elements.moveConfirm.classList.contains("hidden"), false);
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1347,7 +1357,9 @@ const $ = (id) => {{ assert.equal(id, "confirmMoveButton"); return confirmButton
 }})().catch((error) => {{ console.error(error); process.exitCode = 1; }});
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1424,7 +1436,9 @@ assert.equal(confirmMoveButton.classList.contains("ready-to-submit"), false);
 assert.equal(selectionHint.textContent, "对局已结束");
 """
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1454,7 +1468,9 @@ assert.equal(selectionHint.textContent, "对局已结束");
 class MultiplayerTableRenderingTests(unittest.TestCase):
     def run_node(self, harness: str) -> None:
         completed = subprocess.run(
-            [NODE, "-e", harness],
+            [NODE, "-"],
+            input=harness,
+            encoding="utf-8",
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -1986,9 +2002,10 @@ assert.equal(elements.gameMessage.classList.contains("error"), true);
 assert.equal(elements.gameMessage.textContent, "落子失败");
 room = {{room_kind: "invite", status: "waiting"}};
 showNotice("等待受邀玩家加入");
-assert.equal(elements.inviteRoomNotice.textContent, "等待受邀玩家加入");
+assert.equal(elements.gameMessage.textContent, "等待受邀玩家加入");
+assert.equal(elements.inviteRoomNotice.textContent, "");
 showNotice("开始失败", true);
-assert.equal(elements.inviteRoomNotice.classList.contains("error"), true);
+assert.equal(elements.gameMessage.classList.contains("error"), true);
 room = null;
 showNotice("大厅提示");
 assert.equal(elements.notice.classList.contains("my-turn"), false);
@@ -2321,6 +2338,8 @@ const $ = (id) => elements[id];
 let buttonStateChecks = 0;
 const updateCreateButtonState = () => {{ buttonStateChecks += 1; return true; }};
 const selectedParticipantIds = () => ["ai-1", "ai-2", "ai-3"];
+const selectedMatchMode = () => "human_ai";
+const selectedDifficulty = () => "casual";
 const selectedTargetPlayerCount = () => 4;
 const selectedFillWithNpcs = () => false;
 const request = async (path, options) => {{
@@ -3100,6 +3119,7 @@ const $ = (id) => elements[id];
 const selectedGameRequirement = () => ({{
   allowedPlayerCounts: [2], supportsNpcs: false, npcAvailable: false,
 }});
+const selectedMatchMode = () => "human_ai";
 const selectedParticipantIds = () => ["ai-1"];
 const selectedTargetPlayerCount = () => 2;
 const selectedFillWithNpcs = () => false;
@@ -3131,7 +3151,7 @@ class Select {{
     if (!this.value) this.value = child.value;
   }}
 }}
-const picker = {{dataset: {{selectionMode: "single"}}}};
+const picker = {{dataset: {{selectionMode: "single"}}, classList: new ClassList()}};
 const aiPlayer = new Select();
 aiPlayer.value = "ai-1";
 aiPlayer.closest = () => picker;
@@ -3149,6 +3169,9 @@ const $ = (id) => elements[id];
 const document = {{createElement: () => new Option()}};
 const selectedMachineIds = new Set();
 const selectedParticipantIds = () => ["ai-1"];
+const selectedMatchMode = () => "human_ai";
+const availableOpponents = () => [{{id: "ai-1"}}];
+const syncDifficultyControls = () => {{}};
 const selectedTargetPlayerCount = () => Number(targetPlayerCount.value || 2);
 let requirement = {{
   maxPlayers: 4,
@@ -3519,6 +3542,7 @@ assert.equal(content.children.length, 0);
 
     def test_recent_chat_feed_keeps_all_public_player_speech(self):
         functions = "\n".join((
+            function_source("viewerPlayerIdFor"),
             function_source("participantByPlayerId"),
             function_source("actualPlayerCount"),
             function_source("isMultiplayerRoom"),
