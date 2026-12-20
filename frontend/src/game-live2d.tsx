@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface Live2DMeta {
   character_id?: string;
@@ -12,19 +13,32 @@ interface RoomParticipant {
   display_name: string;
   role: string;
   participant_kind?: string;
+  token?: string;
   live2d?: Live2DMeta;
+}
+
+interface TimelineEvent {
+  sequence?: number;
+  event_type?: string;
+  sender?: { player_id?: string; display_name?: string; role?: string } | string;
+  sender_player_id?: string;
+  text?: string;
+  move_label?: string;
 }
 
 interface RoomEventDetail {
   room: {
     room_id: string;
     status: string;
+    match_mode?: string;
+    difficulty_label?: string;
     winner?: string | null;
     winner_player_id?: string | null;
     current_player_id?: string | null;
     revision?: number;
     participants?: RoomParticipant[];
   } | null;
+  timeline?: TimelineEvent[];
 }
 
 interface CharacterView {
@@ -60,36 +74,65 @@ function loadLive2DCore(): Promise<void> {
   return corePromise;
 }
 
+function eventSenderId(ev: TimelineEvent): string {
+  if (ev.sender_player_id) return ev.sender_player_id;
+  if (ev.sender && typeof ev.sender === 'object' && ev.sender.player_id) {
+    return ev.sender.player_id;
+  }
+  return '';
+}
+
+function latestSpeechByPlayer(timeline: TimelineEvent[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const ev of timeline) {
+    const pid = eventSenderId(ev);
+    const text = (ev.text || '').trim();
+    if (!pid || !text) continue;
+    if (ev.event_type === 'message' || ev.event_type === 'move' || ev.event_type === 'resign') {
+      map.set(pid, text);
+    }
+  }
+  return map;
+}
+
 function resolveAvatarState(
   participant: RoomParticipant,
   room: NonNullable<RoomEventDetail['room']>,
+  hasSpeech: boolean,
 ): { state: string; badge: string } {
   if (room.status === 'finished' || room.status === 'archived') {
     if (room.winner === 'draw') return { state: 'spectator', badge: '和棋' };
     if (room.winner_player_id) {
       return room.winner_player_id === participant.player_id
-        ? { state: 'happy', badge: '获胜！' }
+        ? { state: 'happy', badge: '获胜' }
         : { state: 'sad', badge: '落败' };
     }
-    if (room.winner === 'ai') return { state: 'happy', badge: '获胜！' };
+    if (room.winner === 'ai') return { state: 'happy', badge: '获胜' };
     if (room.winner === 'human') return { state: 'sad', badge: '落败' };
-    return { state: 'idle', badge: '已结束' };
+    return { state: 'idle', badge: '结束' };
   }
   if (room.status === 'playing' && room.current_player_id === participant.player_id) {
     return { state: 'thinking', badge: '思考中…' };
   }
-  return { state: 'idle', badge: '观局中' };
+  if (hasSpeech) {
+    return { state: 'confident', badge: '已发言' };
+  }
+  return { state: 'idle', badge: '等待中' };
 }
 
-function Live2DSeatCard({
+function UnifiedLive2DSeat({
   participant,
   avatarState,
   badge,
+  speech,
+  compact,
   paused,
 }: {
   participant: RoomParticipant;
   avatarState: string;
   badge: string;
+  speech: string;
+  compact: boolean;
   paused: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -138,89 +181,66 @@ function Live2DSeatCard({
   }, [paused]);
 
   const active = avatarState === 'thinking';
+  const portraitW = compact ? 76 : 104;
+  const portraitH = compact ? 86 : 114;
+
   return (
-    <div
-      className="game-live2d-card"
+    <article
+      className={`unified-live2d-seat game-live2d-card${active ? ' is-active' : ''}${compact ? ' is-compact' : ''}`}
       data-player-id={participant.player_id}
       data-avatar-state={avatarState}
-      style={{
-        width: '132px',
-        background: 'rgba(255, 255, 255, 0.94)',
-        border: active ? '2px solid #ec4899' : '1px solid #e2e8f0',
-        borderRadius: '12px',
-        boxShadow: active ? '0 6px 18px rgba(236, 72, 153, 0.22)' : '0 4px 12px rgba(15, 23, 42, 0.12)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-      }}
     >
-      <div style={{ width: '132px', height: '150px', position: 'relative', background: 'linear-gradient(180deg,#fdf2f8,#f8fafc)' }}>
+      <div className="unified-live2d-avatar" style={{ width: `${portraitW}px`, height: `${portraitH}px` }}>
         {!fallback ? (
           <canvas
             ref={canvasRef}
-            width={264}
-            height={300}
-            style={{ width: '132px', height: '150px', display: 'block' }}
+            width={portraitW * 2}
+            height={portraitH * 2}
+            style={{ width: `${portraitW}px`, height: `${portraitH}px`, display: 'block' }}
             aria-label={`${participant.display_name} Live2D 角色`}
           />
         ) : live2d.portrait_url ? (
           <img
             src={live2d.portrait_url}
             alt={participant.display_name}
-            style={{ width: '132px', height: '150px', objectFit: 'cover', display: 'block' }}
+            style={{ width: `${portraitW}px`, height: `${portraitH}px`, objectFit: 'cover', display: 'block' }}
           />
         ) : (
-          <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', fontSize: '28px' }}>✦</div>
+          <span className="unified-live2d-glyph">✦</span>
         )}
       </div>
-      <div
-        style={{
-          width: '100%',
-          padding: '5px 8px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '4px',
-          fontSize: '12px',
-          background: '#fff',
-          borderTop: '1px solid #f1f5f9',
-        }}
-      >
-        <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#1e293b' }}>
-          {participant.display_name}
-        </strong>
-        <span
-          style={{
-            flexShrink: 0,
-            fontSize: '11px',
-            padding: '1px 5px',
-            borderRadius: '999px',
-            background: active ? '#fce7f3' : avatarState === 'happy' ? '#dcfce7' : '#f1f5f9',
-            color: active ? '#be185d' : avatarState === 'happy' ? '#15803d' : '#475569',
-            fontWeight: 600,
-          }}
-        >
-          {badge}
-        </span>
+      <div className="unified-live2d-body">
+        <div className="unified-live2d-header">
+          <strong className="unified-live2d-name">{participant.display_name}</strong>
+          <span className={`unified-live2d-badge state-${avatarState}`}>{badge}</span>
+        </div>
+        <p className={`unified-live2d-speech${speech ? '' : ' is-placeholder'}`}>
+          {speech || (active ? '正在思考下一步棋路…' : '静待你的落子。')}
+        </p>
       </div>
-    </div>
+    </article>
   );
 }
 
 export function GameLive2DStage() {
   const [room, setRoom] = useState<RoomEventDetail['room']>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [paused, setPaused] = useState(false);
+  const [hostEl, setHostEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
+    setHostEl(document.getElementById('unifiedLive2DHost'));
     const onRoomUpdated = (event: Event) => {
       const detail = (event as CustomEvent<RoomEventDetail>).detail;
       setRoom(detail?.room || null);
+      setTimeline(Array.isArray(detail?.timeline) ? detail.timeline : []);
+      if (!hostEl) {
+        setHostEl(document.getElementById('unifiedLive2DHost'));
+      }
     };
     window.addEventListener('smallgame:room-updated', onRoomUpdated);
     return () => window.removeEventListener('smallgame:room-updated', onRoomUpdated);
-  }, []);
+  }, [hostEl]);
 
   const seats = useMemo(() => {
     if (!room?.participants) return [];
@@ -229,75 +249,56 @@ export function GameLive2DStage() {
       .slice(0, 4);
   }, [room]);
 
-  if (!room || seats.length === 0) return null;
+  const speechMap = useMemo(() => latestSpeechByPlayer(timeline), [timeline]);
+  const active = Boolean(room && seats.length > 0 && hostEl);
 
-  return (
-    <aside
+  useEffect(() => {
+    const stage = document.getElementById('battleStage');
+    if (stage) {
+      stage.classList.toggle('has-unified-live2d', active);
+    }
+    return () => {
+      stage?.classList.remove('has-unified-live2d');
+    };
+  }, [active]);
+
+  if (!active || !hostEl || !room) return null;
+
+  const compact = seats.length > 1;
+  return createPortal(
+    <section
       id="gameLive2DStage"
-      aria-label="Live2D 陪玩角色"
-      style={{
-        position: 'fixed',
-        right: '16px',
-        bottom: '16px',
-        zIndex: 40,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-end',
-        gap: '8px',
-        pointerEvents: 'none',
-      }}
+      className={`unified-live2d-bar${compact ? ' is-multi' : ' is-duel'}`}
+      aria-label="对局角色与发言"
     >
-      <div style={{ display: 'flex', gap: '6px', pointerEvents: 'auto' }}>
-        {!collapsed && (
-          <button
-            type="button"
-            onClick={() => setPaused((v) => !v)}
-            style={{
-              padding: '4px 10px',
-              borderRadius: '999px',
-              border: '1px solid #cbd5e1',
-              background: 'rgba(255,255,255,0.92)',
-              color: '#334155',
-              fontSize: '12px',
-              cursor: 'pointer',
-            }}
-          >
-            {paused ? '▶ 恢复动作' : '⏸ 暂停动作'}
-          </button>
-        )}
+      <div className="unified-live2d-seats">
+        {seats.map((seat) => {
+          const speech = speechMap.get(seat.player_id) || '';
+          const { state, badge } = resolveAvatarState(seat, room, Boolean(speech));
+          return (
+            <UnifiedLive2DSeat
+              key={`${room.room_id}:${seat.player_id}`}
+              participant={seat}
+              avatarState={state}
+              badge={badge}
+              speech={speech}
+              compact={compact}
+              paused={paused}
+            />
+          );
+        })}
+      </div>
+      <div className="unified-live2d-controls">
         <button
           type="button"
-          onClick={() => setCollapsed((v) => !v)}
-          style={{
-            padding: '4px 10px',
-            borderRadius: '999px',
-            border: '1px solid #f472b6',
-            background: 'rgba(255,255,255,0.95)',
-            color: '#be185d',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className="unified-live2d-toggle"
+          onClick={() => setPaused((v) => !v)}
+          title={paused ? '恢复角色动画' : '暂停角色动画'}
         >
-          {collapsed ? `✦ 展开 Live2D (${seats.length})` : '收起角色'}
+          {paused ? '▶ 恢复动作' : '⏸ 暂停动作'}
         </button>
       </div>
-      {!collapsed && (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', pointerEvents: 'auto' }}>
-          {seats.map((seat) => {
-            const { state, badge } = resolveAvatarState(seat, room);
-            return (
-              <Live2DSeatCard
-                key={`${room.room_id}:${seat.player_id}`}
-                participant={seat}
-                avatarState={state}
-                badge={badge}
-                paused={paused}
-              />
-            );
-          })}
-        </div>
-      )}
-    </aside>
+    </section>,
+    hostEl,
   );
 }

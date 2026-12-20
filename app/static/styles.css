@@ -5844,3 +5844,124 @@ h2 { color: var(--purple-darker); font-size: 15px; }
     .mp-field, .mp-error, .mp-check),
   .gm-tutorial-progress, .mp-tutorial-progress { font-size: 14px; }
 }
+
+/* Unified Inline Live2D Seat + Speech Bar */
+#battleStage.has-unified-live2d #opponentRow { display: none !important; }
+.unified-live2d-host:empty { display: none; }
+.unified-live2d-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  width: 100%;
+}
+.unified-live2d-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.unified-live2d-seat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  background: linear-gradient(135deg, #fff9fb 0%, #ffffff 100%);
+  border: 2px solid #f3d6e0;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgba(201, 95, 114, 0.08);
+  flex: 1 1 280px;
+  min-width: 240px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.unified-live2d-seat.is-compact {
+  flex: 1 1 210px;
+  min-width: 190px;
+  padding: 6px 10px 6px 6px;
+  gap: 8px;
+}
+.unified-live2d-seat.is-active {
+  border-color: #e86b8a;
+  box-shadow: 0 4px 14px rgba(232, 107, 138, 0.22);
+}
+.unified-live2d-avatar {
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fce7f3 0%, #f8fafc 100%);
+  border: 1px solid #f5d0de;
+  display: grid;
+  place-items: center;
+}
+.unified-live2d-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.unified-live2d-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.unified-live2d-name {
+  font-size: 15px;
+  color: #2b2130;
+  font-weight: 700;
+}
+.unified-live2d-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+}
+.unified-live2d-badge.state-thinking {
+  background: #fce7f3;
+  color: #be185d;
+}
+.unified-live2d-badge.state-happy {
+  background: #dcfce7;
+  color: #15803d;
+}
+.unified-live2d-badge.state-confident {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.unified-live2d-speech {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #eedbe3;
+  color: #33293a;
+  font-size: 13px;
+  line-height: 1.45;
+  position: relative;
+  word-break: break-word;
+}
+.unified-live2d-speech.is-placeholder {
+  color: #8c7b8f;
+  background: rgba(255, 255, 255, 0.7);
+}
+.unified-live2d-controls {
+  flex-shrink: 0;
+}
+.unified-live2d-toggle {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #e5cbd5;
+  background: #fff;
+  color: #6b4e5e;
+  font-size: 12px;
+  cursor: pointer;
+}
+.unified-live2d-toggle:hover {
+  border-color: #e86b8a;
+  color: #be185d;
+}

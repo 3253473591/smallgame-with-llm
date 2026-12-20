@@ -272,6 +272,7 @@ export function GameLayout() {
     
             <section className="battle-stage pixel-card" id="battleStage">
               <div className="battle-main-column">
+                <div id="unifiedLive2DHost" className="unified-live2d-host"></div>
                 <div id="opponentRow" className="player-row opponent-row">
                   <div className="player-identity">
                     <span id="aiAvatar" className="player-avatar ai-avatar" aria-hidden="true">🤖</span>

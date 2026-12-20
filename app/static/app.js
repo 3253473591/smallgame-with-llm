@@ -473,7 +473,7 @@ function showView(id) {
     $(viewId).classList.toggle("hidden", viewId !== id);
   });
   if (id !== "gameView") {
-    window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: null } }));
+    window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: null, timeline: [] } }));
   }
 }
 
@@ -718,16 +718,17 @@ function renderParticipantAvatar(target, participant, targetRoom = null) {
     avatarLabel + (isCurrentTurn ? "，当前行动者" : "")
   );
   if (!participant) return;
-  if (participant.participant_kind !== "system_npc") {
+  const portraitSrc = participant.avatar_url || participant.live2d?.portrait_url || "";
+  if (participant.participant_kind !== "system_npc" && !portraitSrc) {
     const avatar = accountAvatarForParticipant(participant) || participant.avatar;
     if (avatar && avatar.type === "emoji" && typeof avatar.value === "string" && avatar.value) {
       target.textContent = avatar.value;
     }
     return;
   }
-  if (!participant.avatar_url) return;
+  if (!portraitSrc) return;
   const avatar = document.createElement("img");
-  avatar.src = apiPath(participant.avatar_url);
+  avatar.src = apiPath(portraitSrc);
   avatar.alt = "";
   avatar.loading = "lazy";
   avatar.addEventListener("error", () => {
@@ -4486,7 +4487,7 @@ function renderSpectatorPerspective() {
 }
 
 function renderGame(nextRoom, message = "", timeline = []) {
-  window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: nextRoom } }));
+  window.dispatchEvent(new CustomEvent("smallgame:room-updated", { detail: { room: nextRoom, timeline: Array.isArray(timeline) ? timeline : [] } }));
   if (!room || room.room_id !== nextRoom.room_id || viewerPlayerIdFor(room) !== viewerPlayerIdFor(nextRoom)) {
     delete $("recentChatMessages").dataset.roomId;
     $("chatInput").value = "";
